@@ -657,3 +657,24 @@ body {
   font-size: 0.85rem;
 }
 
+/* Expense & Profitability Styles */
+.category-badge-electricity { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.category-badge-food { background-color: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+.category-badge-water { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.category-badge-wifi { background-color: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+.category-badge-salaries { background-color: #fce7f3; color: #be185d; border: 1px solid #fbcfe8; }
+.category-badge-maintenance { background-color: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+.category-badge-lease { background-color: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
+.category-badge-other { background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+.profit-metric-positive {
+  color: #16a34a;
+}
+.profit-metric-negative {
+  color: #dc2626;
+}
+.expense-progress-bar {
+  height: 8px;
+  border-radius: 4px;
+}
+

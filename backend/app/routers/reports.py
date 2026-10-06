@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.customer import Customer
+from app.models.expense import Expense
 from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.user import User
@@ -126,6 +127,20 @@ def get_analytics_overview(
         for c in recent_checkins
     ]
 
+    # 4. Expenses and Net Profitability
+    month_expenses = (
+        db.query(Expense)
+        .filter(Expense.owner_id == current_user.id, Expense.billing_month == target_month)
+        .all()
+    )
+    total_expenses_month = sum(e.amount for e in month_expenses)
+    net_profit_month = round(collected_month - total_expenses_month, 2)
+    profit_margin_percent = (
+        round((net_profit_month / collected_month * 100), 1)
+        if collected_month > 0
+        else 0.0
+    )
+
     return {
         "billing_month": target_month,
         "properties": {
@@ -144,6 +159,9 @@ def get_analytics_overview(
             "collection_rate_percent": min(100.0, collection_rate),
             "all_time_collected": round(all_time_collected, 2),
             "total_deposit_held": round(total_deposit_held, 2),
+            "total_expenses_this_month": round(total_expenses_month, 2),
+            "net_profit_this_month": net_profit_month,
+            "profit_margin_percent": profit_margin_percent,
         },
         "recent_payments": recent_payments_data,
         "recent_checkins": recent_checkins_data,
@@ -358,6 +376,67 @@ def export_pending_dues_csv(
 
     output.seek(0)
     filename = f"pending_dues_{target_month}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@router.get("/export/expenses")
+def export_expenses_csv(
+    pg_id: Optional[int] = Query(None, description="Optional PG property ID filter"),
+    billing_month: Optional[str] = Query(None, description="Optional billing month filter YYYY-MM"),
+    category: Optional[str] = Query(None, description="Optional category filter"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Exports operational expenses as a formatted CSV file.
+    """
+    query = db.query(Expense).filter(Expense.owner_id == current_user.id)
+    if pg_id is not None:
+        query = query.filter(Expense.pg_id == pg_id)
+    if billing_month and billing_month.strip() and billing_month.lower() != "all":
+        query = query.filter(Expense.billing_month == billing_month.strip())
+    if category and category.strip() and category.lower() != "all":
+        query = query.filter(func.lower(Expense.category) == category.strip().lower())
+
+    expenses = query.order_by(Expense.expense_date.desc(), Expense.id.desc()).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Expense ID",
+        "Property",
+        "Title",
+        "Category",
+        "Amount (INR)",
+        "Expense Date",
+        "Billing Month",
+        "Payment Mode",
+        "Reference Number",
+        "Notes",
+    ])
+
+    for e in expenses:
+        writer.writerow([
+            e.id,
+            e.pg.name if e.pg else "Overhead / Global",
+            e.title,
+            e.category,
+            round(e.amount, 2),
+            e.expense_date.isoformat() if e.expense_date else "",
+            e.billing_month or "",
+            e.payment_mode or "",
+            e.reference_number or "",
+            e.notes or "",
+        ])
+
+    output.seek(0)
+    filename = f"expenses_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
 
     return StreamingResponse(
         iter([output.getvalue()]),

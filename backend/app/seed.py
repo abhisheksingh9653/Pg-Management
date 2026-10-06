@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models.customer import Customer
+from app.models.expense import Expense
 from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.user import User
@@ -299,7 +300,89 @@ def seed_sample_data(db: Session, admin_user: User):
     ]
     db.add_all(complaints)
     db.commit()
-    print("[SEED] Sample properties, residents, payments, and complaints seeded successfully!")
+
+    # Seed sample expenses
+    existing_expenses = db.query(Expense).filter(Expense.owner_id == admin_user.id).count()
+    if existing_expenses == 0:
+        print("[SEED] Creating sample operational expenses...")
+        sample_expenses = [
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg1.id,
+                title="BESCOM Commercial Electricity Bill",
+                category="Electricity",
+                amount=5420.0,
+                expense_date=today - timedelta(days=5),
+                billing_month=current_month,
+                payment_mode="UPI",
+                reference_number="BESCOM-OCT-9982",
+                notes="Bi-monthly meter cycle consumption for Phase 1",
+            ),
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg1.id,
+                title="Monthly Grocery & Mess Provisions",
+                category="Food & Mess",
+                amount=8500.0,
+                expense_date=today - timedelta(days=3),
+                billing_month=current_month,
+                payment_mode="Bank Transfer",
+                reference_number="TXN-GROC-4421",
+                notes="Rice bags, pulses, cooking oils, and daily dairy",
+            ),
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg1.id,
+                title="Airtel Enterprise Fiber 300Mbps",
+                category="Wi-Fi & Internet",
+                amount=1415.0,
+                expense_date=today - timedelta(days=8),
+                billing_month=current_month,
+                payment_mode="UPI",
+                reference_number="AIRTEL-88392",
+                notes="Unlimited commercial broadband",
+            ),
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg2.id,
+                title="BWSSB Municipal Water Supply Bill",
+                category="Water",
+                amount=1850.0,
+                expense_date=today - timedelta(days=6),
+                billing_month=current_month,
+                payment_mode="Net Banking",
+                reference_number="BWSSB-7721-HSR",
+                notes="Regular monthly water consumption",
+            ),
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg2.id,
+                title="Housekeeping Staff Monthly Salary",
+                category="Salaries",
+                amount=6000.0,
+                expense_date=today - timedelta(days=2),
+                billing_month=current_month,
+                payment_mode="Bank Transfer",
+                reference_number="SAL-OCT-01",
+                notes="Part-time cleaning and maintenance associate",
+            ),
+            Expense(
+                owner_id=admin_user.id,
+                pg_id=pg2.id,
+                title="Plumbing Repairs & Valve Replacements",
+                category="Maintenance & Repairs",
+                amount=1200.0,
+                expense_date=today - timedelta(days=1),
+                billing_month=current_month,
+                payment_mode="Cash",
+                reference_number="CASH-VOUCHER-04",
+                notes="Washbasin tap replacement & pipe sealant",
+            ),
+        ]
+        db.add_all(sample_expenses)
+        db.commit()
+
+    print("[SEED] Sample properties, residents, payments, complaints, and expenses seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

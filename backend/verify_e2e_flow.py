@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js"]
+    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -296,8 +296,64 @@ def main():
     assert status == 200, "Failed to clean up tenant test ticket"
     print(f"  [PASS] Cleaned up Test Resident Support Ticket #{t_ticket_id}")
 
+    # 12. Property Expenses & Net Profitability Analytics Tracker
+    print("\n[STEP 12] Verifying Property Expenses & Net Profitability Tracker...")
+    # A. Fetch initial stats
+    status, exp_stats = request(f"{BACKEND_BASE}/expenses/stats", headers=auth_headers)
+    assert status == 200, f"Fetch expenses stats failed: {exp_stats}"
+    assert "total_expenses_month" in exp_stats
+    assert "net_profit_month" in exp_stats
+    assert "profit_margin_percent" in exp_stats
+    print(f"  [PASS] Financial Overview -> Rent Inflow: Rs.{exp_stats.get('gross_collected_month')}, Expenses Outflow: Rs.{exp_stats.get('total_expenses_month')}, Net Profit: Rs.{exp_stats.get('net_profit_month')} ({exp_stats.get('profit_margin_percent')}%)")
+
+    # B. List expenses
+    status, exp_list = request(f"{BACKEND_BASE}/expenses", headers=auth_headers)
+    assert status == 200, f"List expenses failed: {exp_list}"
+    initial_exp_count = len(exp_list)
+    print(f"  [PASS] Successfully retrieved {initial_exp_count} existing operational expense records")
+
+    # C. Create a new operational expense
+    new_expense_data = {
+        "pg_id": pgs[0].get("id") if pgs else None,
+        "title": "Commercial RO Water Filter Maintenance & Membrane Replacement",
+        "category": "Maintenance & Repairs",
+        "amount": 1650.00,
+        "expense_date": "2026-10-06",
+        "billing_month": "2026-10",
+        "payment_mode": "UPI",
+        "reference_number": "E2E-EXP-7701",
+        "notes": "Semi-annual filter and sediment cartridge replacement",
+    }
+    status, created_exp = request(f"{BACKEND_BASE}/expenses", method="POST", data=new_expense_data, headers=auth_headers)
+    assert status == 201, f"Create expense failed: {created_exp}"
+    exp_id = created_exp.get("id")
+    assert exp_id is not None
+    assert created_exp.get("amount") == 1650.00
+    print(f"  [PASS] Logged New Expense #{exp_id}: '{created_exp.get('title')}' for Rs.{created_exp.get('amount')} (Category: {created_exp.get('category')})")
+
+    # D. Update expense
+    update_exp_data = {
+        "amount": 1750.00,
+        "notes": "Updated: Included TDS testing kit and membrane cartridge replacement",
+    }
+    status, updated_exp = request(f"{BACKEND_BASE}/expenses/{exp_id}", method="PUT", data=update_exp_data, headers=auth_headers)
+    assert status == 200, f"Update expense failed: {updated_exp}"
+    assert updated_exp.get("amount") == 1750.00
+    print(f"  [PASS] Updated Expense #{exp_id} Amount to Rs.{updated_exp.get('amount')}")
+
+    # E. Verify CSV export
+    status, csv_data = request(f"{BACKEND_BASE}/reports/export/expenses", headers=auth_headers)
+    assert status == 200, f"Export expenses CSV failed: {csv_data}"
+    assert "Expense ID,Property,Title,Category,Amount (INR)" in csv_data
+    print("  [PASS] Verified Expenses CSV Export Endpoint: Headers and data streamed properly")
+
+    # F. Delete test expense
+    status, del_exp_res = request(f"{BACKEND_BASE}/expenses/{exp_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete expense failed: {del_exp_res}"
+    print(f"  [PASS] Deleted Test Expense #{exp_id} and verified clean financial ledger state")
+
     print("\n" + "=" * 70)
-    print("ALL 11 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 12 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

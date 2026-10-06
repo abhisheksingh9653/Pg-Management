@@ -130,6 +130,16 @@ const ReportsManager = {
     const allTimeEl = document.getElementById("repAllTimeCollected");
     if (allTimeEl) allTimeEl.textContent = `₹${(fin.all_time_collected || 0).toLocaleString("en-IN")}`;
 
+    const netProfitEl = document.getElementById("repNetProfit");
+    if (netProfitEl && fin.net_profit_this_month !== undefined) {
+      netProfitEl.textContent = `₹${(fin.net_profit_this_month || 0).toLocaleString("en-IN")}`;
+    }
+
+    const expTotalEl = document.getElementById("repTotalExpenses");
+    if (expTotalEl && fin.total_expenses_this_month !== undefined) {
+      expTotalEl.textContent = `₹${(fin.total_expenses_this_month || 0).toLocaleString("en-IN")}`;
+    }
+
     // Collection Efficiency Rate & Progress Bar
     const rate = fin.collection_rate_percent != null ? fin.collection_rate_percent : 0;
     const rateEl = document.getElementById("repCollectionRate");
