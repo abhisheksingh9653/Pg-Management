@@ -204,6 +204,21 @@
             <span>Rooms & Bed Matrix</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-comms-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-comms"
+            type="button"
+            role="tab"
+            aria-controls="nav-comms"
+            aria-selected="false"
+          >
+            <i class="bi bi-whatsapp fs-6 text-success"></i>
+            <span>Communications & Reminders</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -1615,6 +1630,276 @@
         <!-- Floor Plan Matrix Container -->
         <div id="roomsMatrixContainer">
           <!-- Populated dynamically by RoomsManager.renderMatrix -->
+        </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- TAB 9: Communications Hub & Automated Reminders                -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-comms"
+        role="tabpanel"
+        aria-labelledby="nav-comms-tab"
+      >
+        <!-- Top Metrics Ribbon -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-success-subtle text-success p-3 d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
+                  <i class="bi bi-send-check-fill fs-4"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold">Dispatches (Month)</div>
+                  <h4 class="mb-0 fw-bold text-dark" id="commMetricMonthSent">0</h4>
+                  <div class="small text-muted" style="font-size: 0.75rem;">Total: <span id="commMetricTotalDispatches">0</span> logs</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-warning-subtle text-warning p-3 d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
+                  <i class="bi bi-bell-fill fs-4"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold">Due Candidates</div>
+                  <h4 class="mb-0 fw-bold text-dark" id="commMetricDueCandidates">0</h4>
+                  <div class="small text-muted" style="font-size: 0.75rem;">Eligible for reminder</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-danger-subtle text-danger p-3 d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
+                  <i class="bi bi-exclamation-octagon-fill fs-4"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold">Critical Overdue</div>
+                  <h4 class="mb-0 fw-bold text-danger" id="commMetricOverdueCandidates">0</h4>
+                  <div class="small text-muted" style="font-size: 0.75rem;">Past due date (>5th)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm border-0 h-100 bg-gradient text-white" style="background: linear-gradient(135deg, #065f46 0%, #047857 100%);">
+              <div class="card-body d-flex flex-column justify-content-center p-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <i class="bi bi-lightning-charge-fill text-warning fs-5"></i>
+                  <span class="fw-bold small">Automated Batch Action</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-light btn-sm fw-bold w-100 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                  id="openBatchRemindersModalBtn"
+                >
+                  <i class="bi bi-whatsapp text-success"></i>
+                  <span>Send Bulk Reminders</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Communications Nav Sub-tabs -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white border-bottom-0 pb-0 pt-3">
+            <ul class="nav nav-tabs card-header-tabs" id="commSubTabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button
+                  class="nav-link active fw-semibold d-flex align-items-center gap-2"
+                  id="comm-queue-tab"
+                  data-bs-toggle="tab"
+                  data-bs-target="#comm-queue-pane"
+                  type="button"
+                  role="tab"
+                  aria-controls="comm-queue-pane"
+                  aria-selected="true"
+                >
+                  <i class="bi bi-clock-history text-warning"></i>
+                  <span>Rent Due Reminder Queue</span>
+                  <span class="badge bg-warning text-dark rounded-pill ms-1" id="commQueueBadgeCount">0</span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button
+                  class="nav-link fw-semibold d-flex align-items-center gap-2"
+                  id="comm-logs-tab"
+                  data-bs-toggle="tab"
+                  data-bs-target="#comm-logs-pane"
+                  type="button"
+                  role="tab"
+                  aria-controls="comm-logs-pane"
+                  aria-selected="false"
+                >
+                  <i class="bi bi-journal-text text-primary"></i>
+                  <span>Dispatch Audit Log</span>
+                  <span class="badge bg-secondary rounded-pill ms-1" id="commLogsBadgeCount">0</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="card-body p-0">
+            <div class="tab-content" id="commSubTabsContent">
+              <!-- SUB-TAB 1: Reminder Queue -->
+              <div
+                class="tab-pane fade show active p-3"
+                id="comm-queue-pane"
+                role="tabpanel"
+                aria-labelledby="comm-queue-tab"
+              >
+                <!-- Filters Bar -->
+                <div class="row g-2 align-items-center mb-3">
+                  <div class="col-12 col-md-4">
+                    <div class="input-group input-group-sm">
+                      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="commQueueSearchInput"
+                        placeholder="Search resident, room, phone..."
+                      />
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <select class="form-select form-select-sm" id="commQueuePgFilter">
+                      <option value="all">All Properties</option>
+                    </select>
+                  </div>
+                  <div class="col-4 col-md-3">
+                    <select class="form-select form-select-sm" id="commQueueUrgencyFilter">
+                      <option value="all">All Active Dues</option>
+                      <option value="overdue_only">Critical Overdue Only</option>
+                      <option value="due_soon">Due Soon / In Grace Period</option>
+                    </select>
+                  </div>
+                  <div class="col-2 col-md-2 text-end">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm w-100"
+                      id="refreshCommQueueBtn"
+                      title="Refresh Due Queue"
+                    >
+                      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Candidates Table -->
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0" id="commQueueTable">
+                    <thead class="table-light text-uppercase small text-muted">
+                      <tr>
+                        <th>Resident</th>
+                        <th>Property & Bed</th>
+                        <th>Rent Due</th>
+                        <th>Status</th>
+                        <th>Last Reminded</th>
+                        <th class="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="commQueueTableBody">
+                      <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                          <span class="spinner-border spinner-border-sm me-2"></span>
+                          Loading rent reminder queue...
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-TAB 2: Dispatch Audit Logs -->
+              <div
+                class="tab-pane fade p-3"
+                id="comm-logs-pane"
+                role="tabpanel"
+                aria-labelledby="comm-logs-tab"
+              >
+                <!-- Filters Bar -->
+                <div class="row g-2 align-items-center mb-3">
+                  <div class="col-12 col-md-3">
+                    <div class="input-group input-group-sm">
+                      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="commLogsSearchInput"
+                        placeholder="Search recipient, text..."
+                      />
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <select class="form-select form-select-sm" id="commLogsPgFilter">
+                      <option value="all">All Properties</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <select class="form-select form-select-sm" id="commLogsTypeFilter">
+                      <option value="all">All Message Types</option>
+                      <option value="rent_reminder">Rent Reminder</option>
+                      <option value="overdue_notice">Overdue Notice</option>
+                      <option value="welcome_kit">Welcome Kit</option>
+                      <option value="payment_receipt">Payment Receipt</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <select class="form-select form-select-sm" id="commLogsChannelFilter">
+                      <option value="all">All Channels</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="email">Email</option>
+                      <option value="both">Both</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2 text-end">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm w-100"
+                      id="refreshCommLogsBtn"
+                      title="Refresh Logs"
+                    >
+                      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Logs Table -->
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0" id="commLogsTable">
+                    <thead class="table-light text-uppercase small text-muted">
+                      <tr>
+                        <th>Date & Time</th>
+                        <th>Recipient</th>
+                        <th>Property</th>
+                        <th>Type</th>
+                        <th>Channel</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="commLogsTableBody">
+                      <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                          <span class="spinner-border spinner-border-sm me-2"></span>
+                          Loading dispatch audit log...
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -4006,6 +4291,229 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODALS: Communications & Automated Reminders Modals            -->
+  <!-- ============================================================== -->
+
+  <!-- Single Reminder / Custom Dispatch Modal -->
+  <div class="modal fade" id="singleReminderModal" tabindex="-1" aria-labelledby="singleReminderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form id="singleReminderForm" autocomplete="off">
+          <input type="hidden" id="singleCommCustomerId" />
+          <input type="hidden" id="singleCommPhoneRaw" />
+          <input type="hidden" id="singleCommWaUrl" />
+
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-success-subtle text-success p-2">
+                <i class="bi bi-whatsapp fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="singleReminderModalLabel">Send Reminder / Notification</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="singleReminderAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <!-- Resident Snapshot Banner -->
+            <div class="bg-light rounded p-3 mb-3 border">
+              <div class="row g-2">
+                <div class="col-6 col-md-4">
+                  <span class="text-muted small">Resident:</span>
+                  <div class="fw-bold text-dark" id="singleCommNameDisplay">-</div>
+                </div>
+                <div class="col-6 col-md-4">
+                  <span class="text-muted small">Phone:</span>
+                  <div class="fw-semibold text-dark" id="singleCommPhoneDisplay">-</div>
+                </div>
+                <div class="col-12 col-md-4">
+                  <span class="text-muted small">Location & Dues:</span>
+                  <div class="fw-semibold text-danger" id="singleCommRoomDisplay">-</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="singleCommTypeSelect" class="form-label small fw-semibold">Message Type <span class="text-danger">*</span></label>
+                <select class="form-select" id="singleCommTypeSelect" required>
+                  <option value="rent_reminder" selected>🔔 Rent Due Reminder</option>
+                  <option value="overdue_notice">⚠️ Overdue Notice (Urgent)</option>
+                  <option value="welcome_kit">🎉 Tenant Welcome Onboarding Kit</option>
+                  <option value="payment_receipt">✅ Payment Receipt Acknowledgement</option>
+                  <option value="custom_notice">📝 Custom Direct Message</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="singleCommChannelSelect" class="form-label small fw-semibold">Dispatch Channel <span class="text-danger">*</span></label>
+                <select class="form-select" id="singleCommChannelSelect" required>
+                  <option value="whatsapp" selected>WhatsApp (Direct Link & Log)</option>
+                  <option value="email">Email Notification</option>
+                  <option value="both">Both (WhatsApp & Email)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="singleCommMessageText" class="form-label small fw-semibold mb-0">Message Content Preview</label>
+                <span class="text-muted small" style="font-size: 0.75rem;">Formatted with WhatsApp Markdown</span>
+              </div>
+              <textarea
+                class="form-control font-monospace"
+                id="singleCommMessageText"
+                rows="7"
+                style="font-size: 0.85rem;"
+                placeholder="Message body..."
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <div class="d-flex gap-2">
+              <button
+                type="button"
+                class="btn btn-whatsapp d-flex align-items-center gap-2"
+                id="openDirectWhatsAppBtn"
+                title="Open WhatsApp Web or Mobile App"
+              >
+                <i class="bi bi-whatsapp"></i>
+                <span>Open in WhatsApp</span>
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary d-flex align-items-center gap-2"
+                id="singleReminderSubmitBtn"
+              >
+                <span id="singleReminderSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                <span>Record & Send</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Reminders Modal -->
+  <div class="modal fade" id="batchRemindersModal" tabindex="-1" aria-labelledby="batchRemindersModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="batchRemindersForm" autocomplete="off">
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-warning-subtle text-warning p-2">
+                <i class="bi bi-lightning-charge-fill fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="batchRemindersModalLabel">Send Bulk Rent Reminders</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="batchRemindersAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <p class="text-muted small mb-3">
+              Automatically evaluates all active residents who have unpaid or partially paid rent, compiles personalized reminder texts, and records audit logs.
+            </p>
+
+            <div class="mb-3">
+              <label for="batchRemindersPgSelect" class="form-label small fw-semibold">Target PG Property</label>
+              <select class="form-select" id="batchRemindersPgSelect">
+                <option value="all">All Properties</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="batchRemindersFilterSelect" class="form-label small fw-semibold">Target Resident Group</label>
+              <select class="form-select" id="batchRemindersFilterSelect">
+                <option value="all_dues" selected>All Residents with Outstanding Rent Dues</option>
+                <option value="overdue_only">Critical Overdue Residents Only (>5th of month)</option>
+                <option value="due_soon">Grace Period Only (Due Today / Soon)</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="batchRemindersChannelSelect" class="form-label small fw-semibold">Preferred Channel</label>
+              <select class="form-select" id="batchRemindersChannelSelect">
+                <option value="whatsapp" selected>WhatsApp (Pre-formatted Links & Logs)</option>
+                <option value="email">Email Alerts</option>
+                <option value="both">Both (WhatsApp & Email)</option>
+              </select>
+            </div>
+
+            <div class="alert alert-info py-2 px-3 small mb-0 border-0 d-flex align-items-center gap-2">
+              <i class="bi bi-info-circle-fill text-primary fs-5"></i>
+              <div>
+                Eligible recipients for this run: <strong id="batchRemindersCountPreview">Calculating...</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success d-flex align-items-center gap-2" id="batchRemindersSubmitBtn">
+              <span id="batchRemindersSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <i class="bi bi-send-fill"></i>
+              <span>Launch Bulk Reminders</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Communication Message Modal -->
+  <div class="modal fade" id="previewCommunicationModal" tabindex="-1" aria-labelledby="previewCommunicationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-success-subtle text-success p-2">
+              <i class="bi bi-chat-text-fill fs-5"></i>
+            </div>
+            <h5 class="modal-title fw-bold text-dark" id="previewCommunicationModalLabel">Message Details</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <div>
+              <div class="fw-bold text-dark" id="previewCommRecipientDisplay">-</div>
+              <div class="text-muted small" id="previewCommMetaDisplay">-</div>
+            </div>
+            <div id="previewCommBadgesDisplay">
+              <!-- Channel & Type badges -->
+            </div>
+          </div>
+
+          <div class="whatsapp-render-bubble mb-3" id="previewCommBodyDisplay">
+            <!-- Formatted message body -->
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1" id="copyPreviewCommBtn">
+              <i class="bi bi-clipboard"></i>
+              <span>Copy Message</span>
+            </button>
+            <button type="button" class="btn btn-whatsapp btn-sm d-flex align-items-center gap-1" id="openPreviewWhatsAppBtn">
+              <i class="bi bi-whatsapp"></i>
+              <span>Open in WhatsApp</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -4022,6 +4530,7 @@
   <script src="js/notices.js"></script>
   <script src="js/expenses.js"></script>
   <script src="js/rooms.js"></script>
+  <script src="js/communications.js"></script>
   
   <script>
     // Enforce authentication gate

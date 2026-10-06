@@ -8,6 +8,7 @@ from app.models.expense import Expense
 from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.room import Room
+from app.models.communication import CommunicationLog
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -48,6 +49,94 @@ def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
     if existing_pgs > 0:
+        existing_comms = db.query(CommunicationLog).filter(CommunicationLog.user_id == admin_user.id).count()
+        if existing_comms == 0:
+            customers = (
+                db.query(Customer)
+                .join(PG, Customer.pg_id == PG.id)
+                .filter(PG.owner_id == admin_user.id)
+                .all()
+            )
+            if len(customers) >= 3:
+                from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
+                c1, c2, c3 = customers[0], customers[1], customers[2]
+                pg1 = c1.pg
+                today = date.today()
+                current_month = today.strftime("%Y-%m")
+                month_clean = current_month.replace("-", "")
+
+                msg1 = generate_rent_reminder_text(
+                    name=c2.name,
+                    pg_name=pg1.name,
+                    room_no=c2.room_no,
+                    bed_no=c2.bed_no,
+                    monthly_rent=c2.monthly_rent,
+                    balance_due=3500.0,
+                    billing_month=current_month,
+                    is_overdue=True,
+                    days_overdue=1,
+                )
+                msg2 = generate_welcome_kit_text(c1, pg1)
+                msg3 = (
+                    f"✅ *PAYMENT RECEIPT*\n\n"
+                    f"Dear {c3.name},\n\n"
+                    f"Thank you for your rent payment for *{current_month}* at *{pg1.name}*.\n"
+                    f"Amount Paid: Rs. 12,000.00\n"
+                    f"Receipt No: REC-{month_clean}-0003\n"
+                    f"Remaining Balance: Rs. 0.00\n\n"
+                    f"— *Management, {pg1.name}*"
+                )
+
+                sample_comms = [
+                    CommunicationLog(
+                        user_id=admin_user.id,
+                        pg_id=pg1.id,
+                        customer_id=c2.id,
+                        recipient_name=c2.name,
+                        recipient_phone=c2.phone,
+                        recipient_email=c2.email,
+                        message_type="overdue_notice",
+                        channel="whatsapp",
+                        subject=f"Urgent: Overdue Rent Notice - {pg1.name}",
+                        message_body=msg1,
+                        whatsapp_url=build_whatsapp_url(c2.phone, msg1),
+                        status="sent",
+                        notes="Automated rent due reminder",
+                    ),
+                    CommunicationLog(
+                        user_id=admin_user.id,
+                        pg_id=pg1.id,
+                        customer_id=c1.id,
+                        recipient_name=c1.name,
+                        recipient_phone=c1.phone,
+                        recipient_email=c1.email,
+                        message_type="welcome_kit",
+                        channel="both",
+                        subject=f"Welcome to {pg1.name}! Onboarding Details",
+                        message_body=msg2,
+                        whatsapp_url=build_whatsapp_url(c1.phone, msg2),
+                        status="sent",
+                        notes="Tenant onboarding package",
+                    ),
+                    CommunicationLog(
+                        user_id=admin_user.id,
+                        pg_id=pg1.id,
+                        customer_id=c3.id,
+                        recipient_name=c3.name,
+                        recipient_phone=c3.phone,
+                        recipient_email=c3.email,
+                        message_type="payment_receipt",
+                        channel="whatsapp",
+                        subject=f"Payment Receipt - {pg1.name}",
+                        message_body=msg3,
+                        whatsapp_url=build_whatsapp_url(c3.phone, msg3),
+                        status="sent",
+                        notes="Payment acknowledgement",
+                    ),
+                ]
+                db.add_all(sample_comms)
+                db.commit()
+                print("[SEED] Created sample communication logs for existing demo data.")
         print("[SEED] Properties already exist for admin user. Skipping sample data creation.")
         return
 
@@ -408,7 +497,91 @@ def seed_sample_data(db: Session, admin_user: User):
         db.add_all(sample_rooms)
         db.commit()
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, and rooms seeded successfully!")
+    # Seed sample communications logs
+    existing_comms = db.query(CommunicationLog).filter(CommunicationLog.user_id == admin_user.id).count()
+    if existing_comms == 0:
+        print("[SEED] Creating sample communication logs (rent reminders, welcome kits, receipts)...")
+        from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
+
+        c1 = customers[0]
+        c2 = customers[1]
+        c3 = customers[2]
+
+        msg1 = generate_rent_reminder_text(
+            name=c2.name,
+            pg_name=pg1.name,
+            room_no=c2.room_no,
+            bed_no=c2.bed_no,
+            monthly_rent=c2.monthly_rent,
+            balance_due=3500.0,
+            billing_month=current_month,
+            is_overdue=True,
+            days_overdue=1,
+        )
+
+        msg2 = generate_welcome_kit_text(c1, pg1)
+
+        msg3 = (
+            f"✅ *PAYMENT RECEIPT*\n\n"
+            f"Dear {c3.name},\n\n"
+            f"Thank you for your rent payment for *{current_month}* at *{pg1.name}*.\n"
+            f"Amount Paid: Rs. 12,000.00\n"
+            f"Receipt No: REC-{month_clean}-0003\n"
+            f"Remaining Balance: Rs. 0.00\n\n"
+            f"— *Management, {pg1.name}*"
+        )
+
+        sample_comms = [
+            CommunicationLog(
+                user_id=admin_user.id,
+                pg_id=pg1.id,
+                customer_id=c2.id,
+                recipient_name=c2.name,
+                recipient_phone=c2.phone,
+                recipient_email=c2.email,
+                message_type="overdue_notice",
+                channel="whatsapp",
+                subject=f"Urgent: Overdue Rent Notice - {pg1.name}",
+                message_body=msg1,
+                whatsapp_url=build_whatsapp_url(c2.phone, msg1),
+                status="sent",
+                notes="Automated rent due reminder",
+            ),
+            CommunicationLog(
+                user_id=admin_user.id,
+                pg_id=pg1.id,
+                customer_id=c1.id,
+                recipient_name=c1.name,
+                recipient_phone=c1.phone,
+                recipient_email=c1.email,
+                message_type="welcome_kit",
+                channel="both",
+                subject=f"Welcome to {pg1.name}! Onboarding Details",
+                message_body=msg2,
+                whatsapp_url=build_whatsapp_url(c1.phone, msg2),
+                status="sent",
+                notes="Tenant onboarding package",
+            ),
+            CommunicationLog(
+                user_id=admin_user.id,
+                pg_id=pg1.id,
+                customer_id=c3.id,
+                recipient_name=c3.name,
+                recipient_phone=c3.phone,
+                recipient_email=c3.email,
+                message_type="payment_receipt",
+                channel="whatsapp",
+                subject=f"Payment Receipt - {pg1.name}",
+                message_body=msg3,
+                whatsapp_url=build_whatsapp_url(c3.phone, msg3),
+                status="sent",
+                notes="Payment acknowledgement",
+            ),
+        ]
+        db.add_all(sample_comms)
+        db.commit()
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, and communications seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

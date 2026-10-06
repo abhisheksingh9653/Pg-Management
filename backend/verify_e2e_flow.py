@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js", "js/rooms.js"]
+    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js", "js/rooms.js", "js/communications.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -431,8 +431,73 @@ def main():
     assert status == 200, f"Delete vacant test room failed: {del_ok}"
     print(f"  [PASS] Successfully deleted vacant Room E2E-909, verifying pristine clean state")
 
+    # 14. Automated WhatsApp & Email Reminders & Communications Hub
+    print("\n[STEP 14] Verifying Automated Communications & WhatsApp Reminders Hub...")
+    # A. Fetch communications stats
+    status, comm_stats = request(f"{BACKEND_BASE}/communications/stats", headers=auth_headers)
+    assert status == 200, f"Fetch communications stats failed: {comm_stats}"
+    assert "total_dispatches" in comm_stats
+    assert "pending_dues_candidates" in comm_stats
+    print(f"  [PASS] Communications Metrics -> Total Dispatches: {comm_stats.get('total_dispatches')}, Dispatches This Month: {comm_stats.get('dispatches_this_month')}, Pending Dues Candidates: {comm_stats.get('pending_dues_candidates')}, Critical Overdue: {comm_stats.get('critical_overdue_candidates')}")
+
+    # B. Fetch reminder queue candidates
+    status, candidates = request(f"{BACKEND_BASE}/communications/due-candidates", headers=auth_headers)
+    assert status == 200, f"Fetch reminder candidates failed: {candidates}"
+    assert len(candidates) > 0, "Expected at least one pending rent candidate!"
+    first_cand = candidates[0]
+    assert "suggested_whatsapp_url" in first_cand
+    assert "wa.me" in first_cand.get("suggested_whatsapp_url")
+    assert first_cand.get("balance_due") > 0
+    print(f"  [PASS] Identified {len(candidates)} Active Dues Candidates. First candidate: '{first_cand.get('name')}' (Room {first_cand.get('room_no')}) • Due: Rs.{first_cand.get('balance_due')}")
+
+    # C. Send individual reminder dispatch
+    single_payload = {
+        "customer_id": first_cand.get("customer_id"),
+        "message_type": "rent_reminder",
+        "channel": "whatsapp",
+        "custom_message": None,
+    }
+    status, single_res = request(f"{BACKEND_BASE}/communications/send", method="POST", data=single_payload, headers=auth_headers)
+    assert status == 201, f"Send single reminder failed: {single_res}"
+    log_id = single_res.get("id")
+    assert log_id is not None
+    assert single_res.get("message_type") == "rent_reminder"
+    assert "wa.me" in (single_res.get("whatsapp_url") or "")
+    print(f"  [PASS] Dispatched & Logged Single Rent Reminder #{log_id} to '{single_res.get('recipient_name')}' ({single_res.get('recipient_phone')})")
+
+    # D. Send welcome onboarding kit
+    status, welcome_res = request(f"{BACKEND_BASE}/communications/welcome-kit/{first_cand.get('customer_id')}?channel=both", method="POST", headers=auth_headers)
+    assert status == 201, f"Send welcome kit failed: {welcome_res}"
+    welcome_log_id = welcome_res.get("id")
+    assert "WELCOME TO" in welcome_res.get("message_body")
+    print(f"  [PASS] Generated Tenant Welcome Onboarding Package #{welcome_log_id} for '{welcome_res.get('recipient_name')}'")
+
+    # E. Send batch reminders
+    batch_payload = {
+        "pg_id": None,
+        "filter_type": "all_dues",
+        "channel": "whatsapp",
+    }
+    status, batch_res = request(f"{BACKEND_BASE}/communications/batch-reminders", method="POST", data=batch_payload, headers=auth_headers)
+    assert status == 201, f"Send batch reminders failed: {batch_res}"
+    assert batch_res.get("dispatched_count") >= 1
+    print(f"  [PASS] Batch Reminder Engine successfully generated & logged {batch_res.get('dispatched_count')} personalized WhatsApp reminders")
+
+    # F. List and verify audit logs
+    status, logs = request(f"{BACKEND_BASE}/communications/logs?limit=10", headers=auth_headers)
+    assert status == 200, f"List logs failed: {logs}"
+    assert len(logs) >= 3
+    print(f"  [PASS] Audit Log History Verified: Retrieved {len(logs)} communication dispatch records")
+
+    # G. Delete test log record
+    status, del_log = request(f"{BACKEND_BASE}/communications/logs/{log_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete log failed: {del_log}"
+    if welcome_log_id:
+        request(f"{BACKEND_BASE}/communications/logs/{welcome_log_id}", method="DELETE", headers=auth_headers)
+    print(f"  [PASS] Cleaned up temporary test communication log records successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 13 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 14 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

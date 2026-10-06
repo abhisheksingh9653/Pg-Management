@@ -725,3 +725,68 @@ body {
   padding: 0.5rem 1rem;
 }
 
+/* Communications Hub & Automated Reminders */
+.btn-whatsapp {
+  background-color: #25d366;
+  color: #ffffff;
+  border: 1px solid #20ba5a;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.btn-whatsapp:hover, .btn-whatsapp:focus {
+  background-color: #20ba5a;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);
+}
+
+.channel-badge-whatsapp {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.channel-badge-email {
+  background-color: #e0e7ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.channel-badge-both {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+  border: 1px solid #e9d5ff;
+}
+
+.status-badge-overdue {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  font-weight: 600;
+}
+
+.status-badge-due-today {
+  background-color: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+  font-weight: 600;
+}
+
+.status-badge-due-soon {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.whatsapp-render-bubble {
+  background: #ffffff;
+  border-radius: 0.5rem 0.5rem 0.5rem 0;
+  padding: 0.85rem 1.1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  border-left: 3px solid #25d366;
+}
+
