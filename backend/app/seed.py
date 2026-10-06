@@ -1,9 +1,14 @@
+import sys
 from datetime import date, datetime, timedelta
+from sqlalchemy.orm import Session
+from app.config import settings
+from app.database import Base, SessionLocal, engine
 from app.models.customer import Customer
 from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.user import User
 from app.utils.security import hash_password
+
 
 
 def seed_admin_user(db: Session) -> User:
