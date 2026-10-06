@@ -1,7 +1,7 @@
-import sys
-from sqlalchemy.orm import Session
-from app.config import settings
-from app.database import Base, SessionLocal, engine
+from datetime import date, datetime, timedelta
+from app.models.customer import Customer
+from app.models.payment import Payment
+from app.models.pg import PG
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -37,8 +37,214 @@ def seed_admin_user(db: Session) -> User:
     return admin_user
 
 
-def run_seed():
-    """Initializes tables and seeds the admin user."""
+def seed_sample_data(db: Session, admin_user: User):
+    """Seed realistic properties, residents, and payment transactions for demo."""
+    existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
+    if existing_pgs > 0:
+        print("[SEED] Properties already exist for admin user. Skipping sample data creation.")
+        return
+
+    print("[SEED] Creating sample PG properties...")
+    pg1 = PG(
+        name="Silver Oak Premium PG",
+        city="Bengaluru",
+        address="#42, 8th Main, 4th Block, Koramangala",
+        contact_number="9876543210",
+        status="active",
+        description="Luxury 2-sharing & 3-sharing rooms with 3-time meals, 300 Mbps Wi-Fi, and daily housekeeping.",
+        owner_id=admin_user.id,
+    )
+    pg2 = PG(
+        name="Greenfield Heights PG",
+        city="Bengaluru",
+        address="#115, 27th Main, Sector 1, HSR Layout",
+        contact_number="9876543211",
+        status="active",
+        description="Modern executive accommodation near tech parks with gym, laundry, and power backup.",
+        owner_id=admin_user.id,
+    )
+    db.add_all([pg1, pg2])
+    db.commit()
+    db.refresh(pg1)
+    db.refresh(pg2)
+
+    today = date.today()
+    current_month = today.strftime("%Y-%m")
+    month_clean = current_month.replace("-", "")
+
+    print("[SEED] Creating sample residents...")
+    customers = [
+        Customer(
+            pg_id=pg1.id,
+            name="Aarav Sharma",
+            phone="9876500001",
+            email="aarav.sharma@example.com",
+            room_no="101",
+            bed_no="Bed-A",
+            joining_date=today - timedelta(days=90),
+            monthly_rent=8500.0,
+            security_deposit=10000.0,
+            id_proof_type="Aadhaar Card",
+            id_proof_number="4521 8890 1234",
+            emergency_contact_name="Rajesh Sharma",
+            emergency_contact_phone="9876500091",
+            address="Delhi, India",
+            status="active",
+        ),
+        Customer(
+            pg_id=pg1.id,
+            name="Priya Patel",
+            phone="9876500002",
+            email="priya.patel@example.com",
+            room_no="101",
+            bed_no="Bed-B",
+            joining_date=today - timedelta(days=60),
+            monthly_rent=8500.0,
+            security_deposit=10000.0,
+            id_proof_type="PAN Card",
+            id_proof_number="ABCDE1234F",
+            emergency_contact_name="Mahesh Patel",
+            emergency_contact_phone="9876500092",
+            address="Ahmedabad, Gujarat",
+            status="active",
+        ),
+        Customer(
+            pg_id=pg1.id,
+            name="Rohan Mehta",
+            phone="9876500003",
+            email="rohan.mehta@example.com",
+            room_no="202",
+            bed_no="Single",
+            joining_date=today - timedelta(days=120),
+            monthly_rent=12000.0,
+            security_deposit=15000.0,
+            id_proof_type="Passport",
+            id_proof_number="Z8765432",
+            emergency_contact_name="Sunil Mehta",
+            emergency_contact_phone="9876500093",
+            address="Mumbai, Maharashtra",
+            status="active",
+        ),
+        Customer(
+            pg_id=pg2.id,
+            name="Sneha Reddy",
+            phone="9876500004",
+            email="sneha.reddy@example.com",
+            room_no="204",
+            bed_no="Bed-A",
+            joining_date=today - timedelta(days=45),
+            monthly_rent=9000.0,
+            security_deposit=12000.0,
+            id_proof_type="Voter ID",
+            id_proof_number="VTR8899001",
+            emergency_contact_name="Kiran Reddy",
+            emergency_contact_phone="9876500094",
+            address="Hyderabad, Telangana",
+            status="active",
+        ),
+        Customer(
+            pg_id=pg2.id,
+            name="Vikram Singh",
+            phone="9876500005",
+            email="vikram.singh@example.com",
+            room_no="301",
+            bed_no="Bed-A",
+            joining_date=today - timedelta(days=30),
+            monthly_rent=7500.0,
+            security_deposit=8000.0,
+            id_proof_type="Driving License",
+            id_proof_number="DL-0420110098765",
+            emergency_contact_name="Balwant Singh",
+            emergency_contact_phone="9876500095",
+            address="Jaipur, Rajasthan",
+            status="active",
+        ),
+        Customer(
+            pg_id=pg1.id,
+            name="Ananya Iyer",
+            phone="9876500006",
+            email="ananya.iyer@example.com",
+            room_no="302",
+            bed_no="Single",
+            joining_date=today - timedelta(days=180),
+            leaving_date=today - timedelta(days=10),
+            monthly_rent=11000.0,
+            security_deposit=15000.0,
+            id_proof_type="Aadhaar Card",
+            id_proof_number="9876 5432 1098",
+            emergency_contact_name="V. Iyer",
+            emergency_contact_phone="9876500096",
+            address="Chennai, Tamil Nadu",
+            status="vacated",
+        ),
+    ]
+    db.add_all(customers)
+    db.commit()
+    for c in customers:
+        db.refresh(c)
+
+    print("[SEED] Creating sample payment transactions...")
+    payments = [
+        # Full payment - Aarav
+        Payment(
+            customer_id=customers[0].id,
+            amount_paid=8500.0,
+            total_due=8500.0,
+            billing_month=current_month,
+            payment_date=today - timedelta(days=5),
+            payment_mode="UPI",
+            status="paid",
+            receipt_number=f"REC-{month_clean}-0001",
+            transaction_reference="UPI98765432101",
+            notes="Google Pay payment received",
+        ),
+        # Partial payment - Priya (₹5,000 paid out of ₹8,500)
+        Payment(
+            customer_id=customers[1].id,
+            amount_paid=5000.0,
+            total_due=8500.0,
+            billing_month=current_month,
+            payment_date=today - timedelta(days=4),
+            payment_mode="Cash",
+            status="partial",
+            receipt_number=f"REC-{month_clean}-0002",
+            transaction_reference=None,
+            notes="Partial cash payment. Balance of ₹3,500 due by 15th.",
+        ),
+        # Full payment - Rohan
+        Payment(
+            customer_id=customers[2].id,
+            amount_paid=12000.0,
+            total_due=12000.0,
+            billing_month=current_month,
+            payment_date=today - timedelta(days=3),
+            payment_mode="Bank Transfer",
+            status="paid",
+            receipt_number=f"REC-{month_clean}-0003",
+            transaction_reference="NEFT20261003445",
+            notes="HDFC Bank IMPS transfer",
+        ),
+        # Full payment - Vikram
+        Payment(
+            customer_id=customers[4].id,
+            amount_paid=7500.0,
+            total_due=7500.0,
+            billing_month=current_month,
+            payment_date=today - timedelta(days=2),
+            payment_mode="UPI",
+            status="paid",
+            receipt_number=f"REC-{month_clean}-0004",
+            transaction_reference="PhonePe9988776655",
+            notes="PhonePe UPI transaction",
+        ),
+    ]
+    db.add_all(payments)
+    db.commit()
+    print("[SEED] Sample properties, residents, and payments seeded successfully!")
+
+
+def run_seed(with_demo: bool = False):
+    """Initializes tables and seeds the admin user and optional demo data."""
     print("=" * 60)
     print("Initializing database tables...")
     Base.metadata.create_all(bind=engine)
@@ -46,7 +252,9 @@ def run_seed():
 
     db: Session = SessionLocal()
     try:
-        seed_admin_user(db)
+        admin = seed_admin_user(db)
+        if with_demo:
+            seed_sample_data(db, admin)
         print("=" * 60)
         print("Database seed completed successfully.")
     except Exception as e:
@@ -58,4 +266,6 @@ def run_seed():
 
 
 if __name__ == "__main__":
-    run_seed()
+    with_demo = "--demo" in sys.argv
+    run_seed(with_demo=with_demo)
+
