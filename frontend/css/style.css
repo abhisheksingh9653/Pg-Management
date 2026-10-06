@@ -678,3 +678,50 @@ body {
   border-radius: 4px;
 }
 
+/* Room & Bed Allocation Matrix Styles */
+.room-matrix-card {
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-radius: 0.85rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+}
+
+.room-matrix-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+}
+
+.bed-slot-card {
+  border-radius: 0.6rem;
+  padding: 0.75rem;
+  transition: all 0.2s ease;
+}
+
+.bed-slot-occupied {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  box-shadow: 0 1px 2px rgba(22, 163, 74, 0.05);
+}
+
+.bed-slot-occupied:hover {
+  border-color: #86efac;
+}
+
+.bed-slot-vacant {
+  background-color: #fafafa;
+  border: 1.5px dashed #cbd5e1;
+}
+
+.bed-slot-vacant:hover {
+  background-color: #f8fafc;
+  border-color: #3b82f6;
+}
+
+.floor-header-badge {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  color: #ffffff;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+}
+

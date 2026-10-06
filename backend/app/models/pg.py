@@ -28,6 +28,7 @@ class PG(Base):
     # Relationships
     owner = relationship("User", back_populates="pgs")
     customers = relationship("Customer", back_populates="pg")
+    rooms = relationship("Room", back_populates="pg", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<PG id={self.id} name='{self.name}' owner_id={self.owner_id} status='{self.status}'>"

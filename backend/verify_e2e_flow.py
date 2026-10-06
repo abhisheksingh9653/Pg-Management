@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js"]
+    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js", "js/rooms.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -352,8 +352,87 @@ def main():
     assert status == 200, f"Delete expense failed: {del_exp_res}"
     print(f"  [PASS] Deleted Test Expense #{exp_id} and verified clean financial ledger state")
 
+    # 13. Interactive Room & Bed Allocation Visual Grid
+    print("\n[STEP 13] Verifying Interactive Room & Bed Matrix & Resident Transfer Flow...")
+    # A. Fetch initial occupancy matrix
+    status, matrix_data = request(f"{BACKEND_BASE}/rooms/occupancy-matrix", headers=auth_headers)
+    assert status == 200, f"Fetch occupancy matrix failed: {matrix_data}"
+    summary = matrix_data.get("summary", {})
+    floors = matrix_data.get("floors", [])
+    assert summary.get("total_rooms", 0) > 0, "No rooms found in occupancy matrix!"
+    assert summary.get("total_capacity_beds", 0) > 0, "No capacity beds found!"
+    print(f"  [PASS] Matrix Summary -> Total Rooms: {summary.get('total_rooms')}, Total Bed Capacity: {summary.get('total_capacity_beds')}, Occupied: {summary.get('occupied_beds')}, Vacant: {summary.get('vacant_beds')}, Occupancy Rate: {summary.get('occupancy_rate_percent')}% across {len(floors)} floors")
+
+    # B. Fetch available vacancies
+    status, vacancies = request(f"{BACKEND_BASE}/rooms/vacancies", headers=auth_headers)
+    assert status == 200, f"Fetch vacancies failed: {vacancies}"
+    assert len(vacancies) > 0, "Expected available vacant beds!"
+    print(f"  [PASS] Successfully retrieved {len(vacancies)} vacant bed slots available for assignment/transfer")
+
+    # C. Create a test room
+    target_pg_id = pgs[0].get("id")
+    test_room_payload = {
+        "pg_id": target_pg_id,
+        "room_number": "E2E-909",
+        "floor": "9th Floor",
+        "sharing_type": 2,
+        "base_rent": 8500.0,
+        "has_attached_bathroom": True,
+        "has_ac": True,
+        "has_balcony": True,
+    }
+    status, created_room = request(f"{BACKEND_BASE}/rooms", method="POST", data=test_room_payload, headers=auth_headers)
+    assert status == 201, f"Create test room failed: {created_room}"
+    test_room_id = created_room.get("id")
+    print(f"  [PASS] Configured Test Room #{test_room_id}: Room {created_room.get('room_number')} ({created_room.get('floor')}, {created_room.get('sharing_type')}-sharing, Rs.{created_room.get('base_rent')}/mo)")
+
+    # D. Test transfer workflow with an active resident
+    test_cust = customers[0]
+    cust_id = test_cust.get("id")
+    orig_pg_id = test_cust.get("pg_id")
+    orig_room_no = test_cust.get("room_no")
+    orig_bed_no = test_cust.get("bed_no") or "Bed 1"
+    orig_rent = test_cust.get("monthly_rent")
+
+    transfer_data = {
+        "customer_id": cust_id,
+        "new_pg_id": target_pg_id,
+        "new_room_no": "E2E-909",
+        "new_bed_no": "Bed 1",
+        "new_monthly_rent": 8500.0,
+        "reason": "E2E Automated Room Transfer Verification",
+    }
+    status, transfer_res = request(f"{BACKEND_BASE}/rooms/transfer", method="POST", data=transfer_data, headers=auth_headers)
+    assert status == 200, f"Transfer resident failed: {transfer_res}"
+    assert transfer_res.get("new_room_no") == "E2E-909"
+    assert transfer_res.get("new_bed_no") == "Bed 1"
+    print(f"  [PASS] Transferred Resident '{test_cust.get('name')}' from Room {orig_room_no} to Room E2E-909 (Bed 1)")
+
+    # E. Verify occupied room deletion safeguard (should block deletion)
+    status, del_blocked = request(f"{BACKEND_BASE}/rooms/{test_room_id}", method="DELETE", headers=auth_headers)
+    assert status == 400, f"Expected 400 rejection for occupied room deletion, got: {status}"
+    print("  [PASS] Safeguard Active: System rejected deletion of Room E2E-909 because resident is actively assigned")
+
+    # F. Transfer resident back to original room
+    rollback_transfer = {
+        "customer_id": cust_id,
+        "new_pg_id": orig_pg_id,
+        "new_room_no": orig_room_no,
+        "new_bed_no": orig_bed_no,
+        "new_monthly_rent": orig_rent,
+        "reason": "E2E Transfer Rollback to restore pristine state",
+    }
+    status, rollback_res = request(f"{BACKEND_BASE}/rooms/transfer", method="POST", data=rollback_transfer, headers=auth_headers)
+    assert status == 200, f"Rollback transfer failed: {rollback_res}"
+    print(f"  [PASS] Successfully restored Resident '{test_cust.get('name')}' back to Room {orig_room_no} ({orig_bed_no})")
+
+    # G. Delete test room now that it is vacant
+    status, del_ok = request(f"{BACKEND_BASE}/rooms/{test_room_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete vacant test room failed: {del_ok}"
+    print(f"  [PASS] Successfully deleted vacant Room E2E-909, verifying pristine clean state")
+
     print("\n" + "=" * 70)
-    print("ALL 12 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 13 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

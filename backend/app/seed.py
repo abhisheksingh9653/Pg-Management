@@ -7,6 +7,7 @@ from app.models.customer import Customer
 from app.models.expense import Expense
 from app.models.payment import Payment
 from app.models.pg import PG
+from app.models.room import Room
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -382,7 +383,32 @@ def seed_sample_data(db: Session, admin_user: User):
         db.add_all(sample_expenses)
         db.commit()
 
-    print("[SEED] Sample properties, residents, payments, complaints, and expenses seeded successfully!")
+    # Seed sample rooms
+    existing_rooms = db.query(Room).join(PG, Room.pg_id == PG.id).filter(PG.owner_id == admin_user.id).count()
+    if existing_rooms == 0:
+        print("[SEED] Creating sample PG rooms for floor & bed matrix...")
+        sample_rooms = [
+            # PG 1 - Silver Oak Premium PG
+            Room(pg_id=pg1.id, room_number="G01", floor="Ground Floor", sharing_type=1, base_rent=12000.0, has_attached_bathroom=True, has_ac=True, has_balcony=False),
+            Room(pg_id=pg1.id, room_number="G02", floor="Ground Floor", sharing_type=2, base_rent=9000.0, has_attached_bathroom=True, has_ac=True, has_balcony=False),
+            Room(pg_id=pg1.id, room_number="101", floor="1st Floor", sharing_type=2, base_rent=8500.0, has_attached_bathroom=True, has_ac=False, has_balcony=True),
+            Room(pg_id=pg1.id, room_number="102", floor="1st Floor", sharing_type=3, base_rent=7500.0, has_attached_bathroom=True, has_ac=False, has_balcony=False),
+            Room(pg_id=pg1.id, room_number="103", floor="1st Floor", sharing_type=2, base_rent=8500.0, has_attached_bathroom=True, has_ac=True, has_balcony=True),
+            Room(pg_id=pg1.id, room_number="201", floor="2nd Floor", sharing_type=2, base_rent=8500.0, has_attached_bathroom=True, has_ac=False, has_balcony=True),
+            Room(pg_id=pg1.id, room_number="202", floor="2nd Floor", sharing_type=3, base_rent=7500.0, has_attached_bathroom=True, has_ac=False, has_balcony=False),
+            Room(pg_id=pg1.id, room_number="203", floor="2nd Floor", sharing_type=2, base_rent=8500.0, has_attached_bathroom=True, has_ac=True, has_balcony=False),
+
+            # PG 2 - Greenfield Heights PG
+            Room(pg_id=pg2.id, room_number="111", floor="1st Floor", sharing_type=2, base_rent=8000.0, has_attached_bathroom=True, has_ac=False, has_balcony=False),
+            Room(pg_id=pg2.id, room_number="112", floor="1st Floor", sharing_type=2, base_rent=8000.0, has_attached_bathroom=True, has_ac=False, has_balcony=False),
+            Room(pg_id=pg2.id, room_number="204", floor="2nd Floor", sharing_type=2, base_rent=9000.0, has_attached_bathroom=True, has_ac=True, has_balcony=True),
+            Room(pg_id=pg2.id, room_number="301", floor="3rd Floor", sharing_type=1, base_rent=11000.0, has_attached_bathroom=True, has_ac=True, has_balcony=False),
+            Room(pg_id=pg2.id, room_number="504", floor="5th Floor", sharing_type=2, base_rent=8000.0, has_attached_bathroom=True, has_ac=False, has_balcony=True),
+        ]
+        db.add_all(sample_rooms)
+        db.commit()
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, and rooms seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

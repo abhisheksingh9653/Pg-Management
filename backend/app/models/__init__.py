@@ -5,6 +5,7 @@ from app.models.payment import Payment
 from app.models.complaint import Complaint
 from app.models.notice import Notice
 from app.models.expense import Expense
+from app.models.room import Room
 
-__all__ = ["User", "PG", "Customer", "Payment", "Complaint", "Notice", "Expense"]
+__all__ = ["User", "PG", "Customer", "Payment", "Complaint", "Notice", "Expense", "Room"]
 
