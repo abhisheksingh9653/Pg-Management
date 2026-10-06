@@ -743,8 +743,138 @@ def main():
     assert len(kitchen_sheet.get("meals")) >= 3
     print(f"  [PASS] Kitchen Preparation Sheet Generated: PG='{kitchen_sheet.get('pg_name')}', Total Diners={kitchen_sheet.get('total_residents')}, Meals={len(kitchen_sheet.get('meals'))}")
 
+    # =========================================================================
+    # STEP 17: VISITOR & GUEST STAY DESK, OVERNIGHT PASSES & GATE ENTRY REGISTER
+    # =========================================================================
+    print("\n[STEP 17] Verifying Visitor & Guest Stay Desk, Overnight Gate Passes & Security Register...")
+
+    # A. Admin Fetches Initial Visitor Desk Stats
+    status, visitor_stats = request(f"{BACKEND_BASE}/visitors/stats?pg_id={target_pg_id}", headers=auth_headers)
+    assert status == 200, f"Visitor stats failed: {visitor_stats}"
+    assert "total_visitors_today" in visitor_stats
+    assert "currently_inside_pg" in visitor_stats
+    assert "pending_overnight_requests" in visitor_stats
+    print(f"  [PASS] Initial Visitor Desk Stats: Total Today={visitor_stats.get('total_visitors_today')}, Inside={visitor_stats.get('currently_inside_pg')}, Pending={visitor_stats.get('pending_overnight_requests')}")
+
+    # B. Admin Creates a Direct Walk-In Visitor Pass
+    walkin_payload = {
+        "pg_id": target_pg_id,
+        "customer_id": t_profile.get("id"),
+        "visitor_name": "Arjun Sharma",
+        "visitor_phone": "9876543210",
+        "relationship": "Friend",
+        "visit_type": "Day Visit",
+        "expected_arrival": f"{today_str}T10:00:00",
+        "expected_departure": f"{today_str}T18:00:00",
+        "purpose": "Study materials pickup",
+        "id_proof_type": "Aadhaar",
+        "id_proof_number": "XXXX-XXXX-1234"
+    }
+    status, walkin_pass = request(f"{BACKEND_BASE}/visitors", method="POST", data=walkin_payload, headers=auth_headers)
+    assert status == 201, f"Create walk-in visitor failed: {walkin_pass}"
+    walkin_id = walkin_pass.get("id")
+    walkin_code = walkin_pass.get("pass_code")
+    assert walkin_code and walkin_code.startswith("GP-"), f"Invalid pass code format: {walkin_code}"
+    print(f"  [PASS] Admin Created Walk-In Visitor Pass #{walkin_id}: Code='{walkin_code}', Visitor='{walkin_pass.get('visitor_name')}'")
+
+    # C. 1-Click Gate Security Punch: Check-In by Pass Code
+    punch_in_payload = {
+        "pass_code": walkin_code,
+        "action": "check_in",
+        "gate_notes": "Entry verified with Aadhaar ID at Gate 1"
+    }
+    status, punch_in_res = request(f"{BACKEND_BASE}/visitors/punch", method="POST", data=punch_in_payload, headers=auth_headers)
+    assert status == 200, f"Punch-in failed: {punch_in_res}"
+    assert punch_in_res.get("status") == "Checked In"
+    assert punch_in_res.get("actual_check_in") is not None
+    print(f"  [PASS] Security Gate Punch-In: Code='{walkin_code}' Checked-In at {punch_in_res.get('actual_check_in')}")
+
+    # D. 1-Click Gate Security Punch: Check-Out by Pass Code
+    punch_out_payload = {
+        "pass_code": walkin_code,
+        "action": "check_out",
+        "gate_notes": "Departed safely via Main Gate"
+    }
+    status, punch_out_res = request(f"{BACKEND_BASE}/visitors/punch", method="POST", data=punch_out_payload, headers=auth_headers)
+    assert status == 200, f"Punch-out failed: {punch_out_res}"
+    assert punch_out_res.get("status") == "Checked Out"
+    assert punch_out_res.get("actual_check_out") is not None
+    print(f"  [PASS] Security Gate Punch-Out: Code='{walkin_code}' Checked-Out at {punch_out_res.get('actual_check_out')}")
+
+    # E. Resident Portal: Tenant Submits Overnight Guest Stay Request
+    guest_start = (date.today() + timedelta(days=2)).strftime("%Y-%m-%d")
+    guest_end = (date.today() + timedelta(days=5)).strftime("%Y-%m-%d")  # 3 nights
+    tenant_guest_payload = {
+        "visitor_name": "Vikram Malhotra",
+        "visitor_phone": "9812345678",
+        "relationship": "Cousin",
+        "visit_type": "Overnight Stay",
+        "expected_arrival": f"{guest_start}T12:00:00",
+        "expected_departure": f"{guest_end}T12:00:00",
+        "purpose": "Attending Bangalore Tech Summit",
+        "id_proof_type": "Aadhaar"
+    }
+    status, tenant_guest_res = request(f"{BACKEND_BASE}/tenant/visitors/request", method="POST", data=tenant_guest_payload, headers=tenant_headers)
+    assert status == 201, f"Tenant guest stay request failed: {tenant_guest_res}"
+    tenant_pass_id = tenant_guest_res.get("id")
+    assert tenant_guest_res.get("total_nights") == 3
+    assert tenant_guest_res.get("total_charges") == 1500.0  # 3 * 500
+    assert tenant_guest_res.get("status") == "Pending"
+    print(f"  [PASS] Resident Submitted Overnight Stay Pass #{tenant_pass_id}: 3 Nights ({guest_start} to {guest_end}), Charge=Rs.{tenant_guest_res.get('total_charges')}, Status='Pending'")
+
+    # F. Resident Portal: List Resident's Visitor Passes
+    status, resident_passes = request(f"{BACKEND_BASE}/tenant/visitors", headers=tenant_headers)
+    assert status == 200, f"Tenant get visitors failed: {resident_passes}"
+    assert isinstance(resident_passes, list)
+    assert any(p.get("id") == tenant_pass_id for p in resident_passes)
+    print(f"  [PASS] Resident Retrieved Visitor Pass History: Total={len(resident_passes)} passes found")
+
+    # G. Admin Reviews & Approves Overnight Guest Pass
+    review_payload = {
+        "status": "Approved",
+        "is_charge_settled": True,
+        "admin_notes": "Guest identity confirmed. Stay fee Rs.1500 collected via UPI."
+    }
+    status, reviewed_pass = request(f"{BACKEND_BASE}/visitors/{tenant_pass_id}", method="PUT", data=review_payload, headers=auth_headers)
+    assert status == 200, f"Admin review visitor failed: {reviewed_pass}"
+    assert reviewed_pass.get("status") == "Approved"
+    assert reviewed_pass.get("is_charge_settled") is True
+    print(f"  [PASS] Admin Approved Overnight Pass #{tenant_pass_id}: Status='Approved', Fee Settled=True")
+
+    # H. Resident Submits & Cancels a Temporary Day Visit Request
+    temp_req_payload = {
+        "visitor_name": "Cancel Test Visitor",
+        "visitor_phone": "9998887776",
+        "relationship": "Friend",
+        "visit_type": "Day Visit",
+        "expected_arrival": f"{today_str}T10:00:00",
+        "expected_departure": f"{today_str}T18:00:00",
+        "purpose": "Temporary test",
+        "id_proof_type": "Aadhaar"
+    }
+    status, temp_res = request(f"{BACKEND_BASE}/tenant/visitors/request", method="POST", data=temp_req_payload, headers=tenant_headers)
+    assert status == 201, f"Tenant temp request failed: {temp_res}"
+    temp_pass_id = temp_res.get("id")
+
+    status, cancel_res = request(f"{BACKEND_BASE}/tenant/visitors/{temp_pass_id}", method="DELETE", headers=tenant_headers)
+    assert status == 200, f"Cancel visitor request failed: {cancel_res}"
+    assert cancel_res.get("message") == "Visitor pass cancelled successfully"
+    print(f"  [PASS] Resident Cancelled Pending Request #{temp_pass_id}: Successfully Cancelled")
+
+    # I. Daily Security Gate Register Generation
+    status, gate_reg = request(f"{BACKEND_BASE}/visitors/gate-register?pg_id={target_pg_id}&date={today_str}", headers=auth_headers)
+    assert status == 200, f"Gate register failed: {gate_reg}"
+    assert "entries" in gate_reg
+    assert "total_entries" in gate_reg
+    print(f"  [PASS] Daily Security Entry Register Generated: PG='{gate_reg.get('pg_name')}', Total Entries={gate_reg.get('total_entries')}")
+
+    # J. Cleanup Test Walk-In Visitor
+    status, del_walkin = request(f"{BACKEND_BASE}/visitors/{walkin_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete visitor failed: {del_walkin}"
+    print(f"  [PASS] Cleaned up Test Visitor Pass #{walkin_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 16 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 17 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

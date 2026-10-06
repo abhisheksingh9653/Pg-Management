@@ -9,6 +9,7 @@ from app.models.room import Room
 from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
+from app.models.visitor import VisitorPass
 
 __all__ = [
     "User",
@@ -24,5 +25,6 @@ __all__ = [
     "MessMenu",
     "MealAttendance",
     "MealLeave",
+    "VisitorPass",
 ]
 

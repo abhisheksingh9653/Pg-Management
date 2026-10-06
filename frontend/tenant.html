@@ -314,6 +314,20 @@
           <i class="bi bi-egg-fried fs-6 text-warning"></i>
           <span>Daily Mess & Meals</span>
         </button>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-visitors-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-visitors"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-visitors"
+          aria-selected="false"
+        >
+          <i class="bi bi-person-badge fs-6 text-primary"></i>
+          <span>Visitors & Guest Stay</span>
+        </button>
       </li>
     </ul>
 
@@ -799,6 +813,77 @@
         </div>
       </div>
 
+      <!-- ============================================================ -->
+      <!-- TAB: VISITORS & GUEST OVERNIGHT PASSES                       -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-visitors" role="tabpanel" aria-labelledby="nav-tenant-visitors-tab">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div>
+            <h5 class="fw-bold text-dark mb-1">
+              <i class="bi bi-person-badge text-primary me-2"></i>Visitor Passes & Guest Stays
+            </h5>
+            <p class="text-muted small mb-0">Pre-approve day guests or request overnight visitor stay passes.</p>
+          </div>
+          <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" id="btnOpenTenantVisitorModal">
+            <i class="bi bi-plus-circle me-1"></i> Request Guest / Visitor Pass
+          </button>
+        </div>
+
+        <!-- Active Gate Pass Highlight Card (if any active or approved pass) -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 text-white p-4" id="tenantActivePassCard" style="display:none; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%) !important;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <span class="badge bg-light text-primary px-3 py-1 rounded-pill fw-bold text-uppercase mb-2" id="tenantActivePassType">Active Gate Pass</span>
+              <h3 class="fw-bold mb-1 font-monospace tracking-wide" id="tenantActivePassCode">GP-000000</h3>
+              <p class="mb-0 opacity-75 small">Show this Security Code at the hostel entry gate to check in/out.</p>
+            </div>
+            <div class="text-end">
+              <div class="fs-6 fw-semibold" id="tenantActiveGuestName">Guest Name</div>
+              <div class="small opacity-75" id="tenantActiveDates">Valid Date Range</div>
+              <span class="badge bg-success mt-2 px-3 py-1 rounded-pill" id="tenantActiveStatus">APPROVED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visitor Pass Request History Table -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-clock-history text-primary fs-5"></i>
+              <h6 class="fw-bold mb-0 text-dark">My Visitor & Guest Stay History</h6>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary rounded-pill" id="btnRefreshTenantVisitors">
+              <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-4">Pass Code</th>
+                    <th>Visitor Name</th>
+                    <th>Visit Type</th>
+                    <th>Expected / Dates</th>
+                    <th>Night Stay Fee</th>
+                    <th>Gate Status</th>
+                    <th class="text-end pe-4">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="tenantVisitorsTableBody">
+                  <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                      Loading your visitor passes...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </main>
 
@@ -1112,6 +1197,88 @@
             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="tenantMealLeaveSubmitBtn">
               Submit Leave Request
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tenant Visitor / Guest Stay Request Modal -->
+  <div class="modal fade" id="tenantVisitorRequestModal" tabindex="-1" aria-labelledby="tenantVisitorRequestModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header bg-primary text-white rounded-top-4">
+          <h5 class="modal-title fw-bold" id="tenantVisitorRequestModalLabel">
+            <i class="bi bi-person-plus me-2"></i>Request Visitor / Guest Pass
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="tenantVisitorRequestForm">
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Visitor Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm rounded-3" id="tvGuestName" required placeholder="Full Name" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Visitor Phone <span class="text-danger">*</span></label>
+                <input type="tel" class="form-control form-control-sm rounded-3" id="tvGuestPhone" required placeholder="10-digit mobile" maxlength="15" />
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Relationship</label>
+                <select class="form-select form-select-sm rounded-3" id="tvRelationship">
+                  <option value="Friend">Friend</option>
+                  <option value="Parent">Parent</option>
+                  <option value="Sibling">Sibling</option>
+                  <option value="Relative">Relative</option>
+                  <option value="Colleague">Colleague</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Pass Type <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm rounded-3" id="tvVisitType" required>
+                  <option value="Day Visit">Day Visit (Same Day Entry/Exit)</option>
+                  <option value="Overnight Guest Stay">Overnight Guest Stay (Room Stay)</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Expected Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm rounded-3" id="tvExpectedDate" required />
+              </div>
+              <div class="col-md-6" id="tvEndDateGroup" style="display: none;">
+                <label class="form-label small fw-semibold">Stay End Date</label>
+                <input type="date" class="form-control form-control-sm rounded-3" id="tvStayEndDate" />
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Purpose / Reason</label>
+                <input type="text" class="form-control form-control-sm rounded-3" id="tvPurpose" placeholder="e.g. Weekend city visit, exam prep, family visit" />
+              </div>
+            </div>
+
+            <!-- Overnight Fee Preview Card -->
+            <div class="p-3 bg-light rounded-3 border mt-3" id="tvFeePreviewBox" style="display: none;">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted">Overnight Stay Duration:</span>
+                <span class="small fw-bold text-dark" id="tvNightsCount">1 Night(s)</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">Hostel Stay Charge:</span>
+                <span class="small fw-bold text-primary" id="tvChargeAmount">₹500</span>
+              </div>
+              <div class="small text-muted mt-1" style="font-size: 0.72rem;">
+                *Overnight guest stays are charged at standard ₹500/night and subject to warden/manager approval.
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" id="btnSubmitTenantVisitor">
+              Submit Request
             </button>
           </div>
         </form>

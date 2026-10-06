@@ -11,6 +11,7 @@ from app.models.room import Room
 from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
+from app.models.visitor import VisitorPass
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -138,6 +139,117 @@ def seed_mess_records(db: Session, admin_user: User, pg: PG, customers: list):
         db.commit()
 
 
+def seed_visitor_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed realistic visitor passes and overnight guest stay requests."""
+    existing_visitors = db.query(VisitorPass).filter(VisitorPass.pg_id == pg.id).count()
+    if existing_visitors == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating sample visitor gate passes and guest stays for {pg.name}...")
+        now = datetime.utcnow()
+        today = date.today()
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        sample_passes = [
+            # 1. Approved Overnight Guest Stay - Mother visiting Priya Patel
+            VisitorPass(
+                pg_id=pg.id,
+                customer_id=c2.id,
+                pass_code="GP-109244",
+                visitor_name="Sunita Patel",
+                visitor_phone="9876543110",
+                relationship="Parent",
+                visit_type="Overnight Stay",
+                id_proof_type="Aadhaar",
+                id_proof_number="4455 6677 8899",
+                expected_arrival=datetime(today.year, today.month, today.day, 14, 0),
+                expected_departure=datetime(today.year, today.month, today.day, 10, 0) + timedelta(days=3),
+                actual_check_in=datetime(today.year, today.month, today.day, 14, 15),
+                actual_check_out=None,
+                status="Checked In",
+                total_nights=3,
+                charge_per_night=500.0,
+                total_charges=1500.0,
+                is_charge_settled=True,
+                purpose="Mother visiting for medical checkup",
+                admin_notes="Approved with spot payment receipt. Extra cot provided in Room 101.",
+                approved_by=admin_user.username,
+            ),
+            # 2. Currently Inside PG - Day Visitor for Aarav Sharma
+            VisitorPass(
+                pg_id=pg.id,
+                customer_id=c1.id,
+                pass_code="GP-552019",
+                visitor_name="Karthik Verma",
+                visitor_phone="9876511223",
+                relationship="Friend",
+                visit_type="Day Visit",
+                id_proof_type="Driving License",
+                id_proof_number="DL-0420190011223",
+                expected_arrival=datetime(today.year, today.month, today.day, 11, 0),
+                expected_departure=datetime(today.year, today.month, today.day, 18, 0),
+                actual_check_in=datetime(today.year, today.month, today.day, 11, 10),
+                actual_check_out=None,
+                status="Checked In",
+                total_nights=0,
+                charge_per_night=0.0,
+                total_charges=0.0,
+                is_charge_settled=False,
+                purpose="Group project study session",
+                admin_notes="Gate entry logged at Main Gate reception.",
+                approved_by=admin_user.username,
+            ),
+            # 3. Pending Approval - Overnight stay request for Rohan
+            VisitorPass(
+                pg_id=pg.id,
+                customer_id=c3.id,
+                pass_code="GP-772910",
+                visitor_name="Rahul Sharma",
+                visitor_phone="9876599887",
+                relationship="Sibling",
+                visit_type="Overnight Stay",
+                id_proof_type="Aadhaar",
+                id_proof_number="8899 1122 3344",
+                expected_arrival=datetime(today.year, today.month, today.day, 16, 0) + timedelta(days=2),
+                expected_departure=datetime(today.year, today.month, today.day, 11, 0) + timedelta(days=4),
+                actual_check_in=None,
+                actual_check_out=None,
+                status="Pending",
+                total_nights=2,
+                charge_per_night=500.0,
+                total_charges=1000.0,
+                is_charge_settled=False,
+                purpose="College campus placement interviews",
+                admin_notes="Requested via Resident Portal. Awaiting warden review.",
+                approved_by=None,
+            ),
+            # 4. Checked Out - Past Day visitor
+            VisitorPass(
+                pg_id=pg.id,
+                customer_id=c1.id,
+                pass_code="GP-384102",
+                visitor_name="Deepak Mehta",
+                visitor_phone="9876522334",
+                relationship="Colleague",
+                visit_type="Day Visit",
+                id_proof_type="College ID",
+                id_proof_number="COL-2024-883",
+                expected_arrival=now - timedelta(days=1, hours=5),
+                expected_departure=now - timedelta(days=1, hours=1),
+                actual_check_in=now - timedelta(days=1, hours=5),
+                actual_check_out=now - timedelta(days=1, hours=1),
+                status="Checked Out",
+                total_nights=0,
+                charge_per_night=0.0,
+                total_charges=0.0,
+                is_charge_settled=False,
+                purpose="Delivering official documents",
+                admin_notes="Gate exit verified.",
+                approved_by=admin_user.username,
+            ),
+        ]
+        db.add_all(sample_passes)
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -151,6 +263,7 @@ def seed_sample_data(db: Session, admin_user: User):
         pg1 = db.query(PG).filter(PG.owner_id == admin_user.id).first()
         if pg1 and customers:
             seed_mess_records(db, admin_user, pg1, customers)
+            seed_visitor_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -737,7 +850,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Mess & Meal Attendance, Weekly Menu, and Meal Leaves
         seed_mess_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, and mess data seeded successfully!")
+        # Seed realistic Visitor & Overnight Guest Passes
+        seed_visitor_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, and visitors seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

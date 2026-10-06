@@ -251,6 +251,22 @@
             <span class="badge bg-primary rounded-pill ms-1 d-none" id="messLeavesNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-visitors-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-visitors"
+            type="button"
+            role="tab"
+            aria-controls="nav-visitors"
+            aria-selected="false"
+          >
+            <i class="bi bi-person-badge fs-6 text-info"></i>
+            <span>Visitors & Gate</span>
+            <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="visitorsNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -2346,6 +2362,181 @@
         </div>
       </div>
 
+      <!-- ============================================================== -->
+      <!-- TAB 12: Visitors, Gate Pass & Overnight Guest Stays           -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-visitors"
+        role="tabpanel"
+        aria-labelledby="nav-visitors-tab"
+        tabindex="0"
+      >
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">
+              <i class="bi bi-shield-check text-primary me-2"></i>Visitor Desk & Security Gate Entry
+            </h4>
+            <p class="text-muted small mb-0">
+              Manage day visitors, track security gate check-ins & check-outs, approve overnight guest passes, and collect accommodation surcharges.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+              onclick="window.visitorManager.openGateRegisterModal()"
+            >
+              <i class="bi bi-printer me-1"></i>Daily Gate Register
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2"
+              onclick="window.visitorManager.openWalkInModal()"
+            >
+              <i class="bi bi-person-plus-fill fs-6"></i>
+              <span class="fw-semibold">Log Walk-In Visitor</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 Metric Ribbon Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-primary">
+              <span class="text-muted small fw-medium text-uppercase">Visitors Today</span>
+              <div class="fs-4 fw-bold text-dark mt-1" id="v-stat-today">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Expected / Checked In</small>
+            </div>
+          </div>
+          <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-success">
+              <span class="text-muted small fw-medium text-uppercase">Inside Premises</span>
+              <div class="fs-4 fw-bold text-success mt-1 d-flex align-items-center gap-2">
+                <span id="v-stat-inside">0</span>
+                <span class="spinner-grow spinner-grow-sm text-success" role="status" style="width: 0.6rem; height: 0.6rem;"></span>
+              </div>
+              <small class="text-muted" style="font-size: 0.75rem;">Currently on campus</small>
+            </div>
+          </div>
+          <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-warning">
+              <span class="text-muted small fw-medium text-uppercase">Pending Approvals</span>
+              <div class="fs-4 fw-bold text-warning-emphasis mt-1" id="v-stat-pending">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Overnight guest requests</small>
+            </div>
+          </div>
+          <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-danger">
+              <span class="text-muted small fw-medium text-uppercase">Overstay Alerts</span>
+              <div class="fs-4 fw-bold text-danger mt-1" id="v-stat-overstay">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Past departure curfew</small>
+            </div>
+          </div>
+          <div class="col-12 col-lg">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-info">
+              <span class="text-muted small fw-medium text-uppercase">Guest Fees Month</span>
+              <div class="fs-4 fw-bold text-info-emphasis mt-1" id="v-stat-revenue">₹0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Overnight guest charges</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-Click Quick Gate Punch Console Card -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4 bg-light p-3">
+          <form id="quickGatePunchForm" class="row g-2 align-items-center">
+            <div class="col-12 col-md-auto">
+              <span class="fw-bold text-dark small"><i class="bi bi-upc-scan me-1 text-primary"></i>Quick Gate Punch:</span>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-key-fill text-muted"></i></span>
+                <input
+                  type="text"
+                  class="form-control form-control-sm font-monospace text-uppercase fw-bold"
+                  id="quick-gate-code-input"
+                  placeholder="Enter Pass Code (e.g. GP-109244)"
+                  required
+                />
+              </div>
+            </div>
+            <div class="col-6 col-sm-3 col-md-3">
+              <select class="form-select form-select-sm" id="quick-gate-action">
+                <option value="check_in">Gate Check-In (Entry)</option>
+                <option value="check_out">Gate Check-Out (Exit)</option>
+              </select>
+            </div>
+            <div class="col-6 col-sm-3 col-md-auto">
+              <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i>Punch Gate Log
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Visitor Filter Bar -->
+        <div class="card border-0 shadow-sm rounded-3 p-3 mb-3">
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-3">
+              <select class="form-select form-select-sm" id="visitor-pg-filter">
+                <option value="">All PG Properties</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="visitor-status-filter">
+                <option value="All">All Statuses</option>
+                <option value="Checked In">Inside Premises</option>
+                <option value="Approved">Approved (Ready)</option>
+                <option value="Pending">Pending Review</option>
+                <option value="Checked Out">Checked Out</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="visitor-type-filter">
+                <option value="All">All Types</option>
+                <option value="Day Visit">Day Visit</option>
+                <option value="Overnight Stay">Overnight Stay</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-5">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  id="visitor-search-input"
+                  placeholder="Search by visitor name, phone, code or resident..."
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visitor Passes Table -->
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                  <th>Pass Code</th>
+                  <th>Visitor Details</th>
+                  <th>Hosting Resident</th>
+                  <th>Visit Type</th>
+                  <th>Timings & Schedule</th>
+                  <th>Status</th>
+                  <th>Charges</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="visitors-table-body">
+                <!-- Loaded dynamically by visitors.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
 
   </main>
@@ -5724,6 +5915,218 @@
           </div>
         </form>
       </div>
+  <!-- ============================================================== -->
+  <!-- MODALS: Visitor & Gate Pass Management Desk                   -->
+  <!-- ============================================================== -->
+
+  <!-- 1. Log Walk-in / Register Visitor Modal -->
+  <div class="modal fade" id="addVisitorModal" tabindex="-1" aria-labelledby="addVisitorModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <form id="addVisitorForm" autocomplete="off">
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title fw-bold" id="addVisitorModalLabel">
+              <i class="bi bi-person-plus-fill me-2"></i>Register Visitor / Guest Entry
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="v-pg-id" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="v-pg-id" required></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="v-customer-id" class="form-label small fw-semibold">Hosting Resident <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="v-customer-id" required>
+                  <option value="">Select a property first...</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="v-name" class="form-label small fw-semibold">Visitor Full Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="v-name" placeholder="e.g. Ramesh Verma" required />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="v-phone" class="form-label small fw-semibold">Visitor Contact Phone <span class="text-danger">*</span></label>
+                <input type="tel" class="form-control form-control-sm" id="v-phone" placeholder="10-digit mobile number" required />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-relationship" class="form-label small fw-semibold">Relationship</label>
+                <select class="form-select form-select-sm" id="v-relationship">
+                  <option value="Friend">Friend</option>
+                  <option value="Parent">Parent / Guardian</option>
+                  <option value="Sibling">Sibling</option>
+                  <option value="Colleague">Colleague / Work</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-visit-type" class="form-label small fw-semibold">Visit Category <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="v-visit-type" required>
+                  <option value="Day Visit">Day Visit (Normal Curfew)</option>
+                  <option value="Overnight Stay">Overnight Guest Stay</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-id-type" class="form-label small fw-semibold">Government ID Proof</label>
+                <select class="form-select form-select-sm" id="v-id-type">
+                  <option value="Aadhaar">Aadhaar Card</option>
+                  <option value="Driving License">Driving License</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Voter ID">Voter ID</option>
+                  <option value="College ID">College / Work ID</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-id-num" class="form-label small fw-semibold">ID Proof Number / Ref</label>
+                <input type="text" class="form-control form-control-sm" id="v-id-num" placeholder="Optional identifier" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-expected-arrival" class="form-label small fw-semibold">Expected Arrival <span class="text-danger">*</span></label>
+                <input type="datetime-local" class="form-control form-control-sm" id="v-expected-arrival" required />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="v-expected-departure" class="form-label small fw-semibold">Expected Departure <span class="text-danger">*</span></label>
+                <input type="datetime-local" class="form-control form-control-sm" id="v-expected-departure" required />
+              </div>
+
+              <!-- Overnight Accommodation Surcharge Calc -->
+              <div class="col-12" id="v-charge-container" style="display: none;">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                      <label for="v-charge-rate" class="form-label small fw-semibold">Overnight Fee per Night (₹)</label>
+                      <input type="number" class="form-control form-control-sm" id="v-charge-rate" value="500" min="0" step="50" />
+                    </div>
+                    <div class="col-12 col-md-6 text-md-end">
+                      <div class="small text-muted mb-1">Calculated Stay Fee:</div>
+                      <div id="v-calc-summary" class="fw-bold fs-6 text-primary">₹500</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <label for="v-purpose" class="form-label small fw-semibold">Purpose of Visit / Notes</label>
+                <input type="text" class="form-control form-control-sm" id="v-purpose" placeholder="e.g. Family member visiting town, college project, etc." />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="addVisitorSubmitBtn">
+              <i class="bi bi-shield-check me-1"></i>Issue Gate Pass
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Review & Approve Visitor Pass Modal -->
+  <div class="modal fade" id="reviewVisitorModal" tabindex="-1" aria-labelledby="reviewVisitorModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="reviewVisitorForm">
+          <input type="hidden" id="review-visitor-id" />
+          <div class="modal-header bg-dark text-white">
+            <h6 class="modal-title fw-bold" id="reviewVisitorModalLabel">
+              <i class="bi bi-shield-lock-fill me-2 text-warning"></i>Review Overnight Guest Pass
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="bg-light p-3 rounded-3 mb-3 border">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Visitor Name:</span>
+                <span class="small fw-bold text-dark" id="review-visitor-name">-</span>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Hosting Resident:</span>
+                <span class="small text-dark" id="review-visitor-resident">-</span>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Visit Type:</span>
+                <span class="small badge bg-secondary" id="review-visitor-type">-</span>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Duration:</span>
+                <span class="small fw-semibold text-primary" id="review-visitor-nights">-</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="small text-muted">Estimated Charges:</span>
+                <span class="small fw-bold text-success fs-6" id="review-visitor-charge">-</span>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="review-status-select" class="form-label small fw-semibold">Decision / Action <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="review-status-select" required>
+                  <option value="Approved">Approve (Authorized for Gate Entry)</option>
+                  <option value="Pending">Keep Pending</option>
+                  <option value="Rejected">Reject Request</option>
+                  <option value="Cancelled">Cancel Pass</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="review-settled-check" />
+                  <label class="form-check-label small fw-semibold" for="review-settled-check">
+                    Mark Accommodation Fee Paid / Collected
+                  </label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label for="review-notes" class="form-label small fw-semibold">Admin Remarks / Instructions</label>
+                <input type="text" class="form-control form-control-sm" id="review-notes" placeholder="e.g. Extra mattress provided in Room 101" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">Save Decision</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Digital Gate Pass Badge Modal -->
+  <div class="modal fade" id="gatePassModal" tabindex="-1" aria-labelledby="gatePassModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-body p-0" id="gate-pass-badge-content">
+          <!-- Rendered dynamically by visitors.js -->
+        </div>
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm px-4" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print Pass Badge
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Printable Daily Security Gate Register Modal -->
+  <div class="modal fade" id="gateRegisterModal" tabindex="-1" aria-labelledby="gateRegisterModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light">
+          <h6 class="modal-title fw-bold text-dark"><i class="bi bi-shield-shaded me-2"></i>Daily Security Gate Register</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-0" id="gate-register-content">
+          <!-- Populated by visitors.js -->
+        </div>
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm px-4" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print Register Log
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -5746,6 +6149,7 @@
   <script src="js/communications.js"></script>
   <script src="js/settlements.js"></script>
   <script src="js/mess.js"></script>
+  <script src="js/visitors.js"></script>
   
   <script>
     // Enforce authentication gate

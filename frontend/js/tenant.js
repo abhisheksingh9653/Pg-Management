@@ -43,6 +43,10 @@ const TenantPortal = {
     if (mealLeaveModalEl && window.bootstrap) {
       this.modals.mealLeave = new bootstrap.Modal(mealLeaveModalEl);
     }
+    const visitorModalEl = document.getElementById("tenantVisitorRequestModal");
+    if (visitorModalEl && window.bootstrap) {
+      this.modals.visitor = new bootstrap.Modal(visitorModalEl);
+    }
 
     this.bindEvents();
     this.checkSession();
@@ -92,6 +96,45 @@ const TenantPortal = {
         this.loadMessData();
       });
     }
+
+    // Tenant Visitor Modal Trigger
+    const openVisitorBtn = document.getElementById("btnOpenTenantVisitorModal");
+    if (openVisitorBtn) {
+      openVisitorBtn.addEventListener("click", () => this.openVisitorRequestModal());
+    }
+
+    // Tenant Visitor Request Form Submit
+    const visitorForm = document.getElementById("tenantVisitorRequestForm");
+    if (visitorForm) {
+      visitorForm.addEventListener("submit", (e) => this.handleSubmitVisitorRequest(e));
+    }
+
+    // Visitor Tab Refresh
+    const refreshVisitorsBtn = document.getElementById("btnRefreshTenantVisitors");
+    if (refreshVisitorsBtn) {
+      refreshVisitorsBtn.addEventListener("click", () => this.loadTenantVisitors());
+    }
+
+    // Visitors tab activation refresh
+    const visitorsTabBtn = document.getElementById("nav-tenant-visitors-tab");
+    if (visitorsTabBtn) {
+      visitorsTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantVisitors();
+      });
+    }
+
+    // Dynamic fee preview on visit type & date changes
+    const visitTypeSelect = document.getElementById("tvVisitType");
+    const expectedDateInput = document.getElementById("tvExpectedDate");
+    const stayEndDateInput = document.getElementById("tvStayEndDate");
+
+    const updateVisitorFeePreview = () => {
+      this.updateVisitorFeeCalculation();
+    };
+
+    if (visitTypeSelect) visitTypeSelect.addEventListener("change", updateVisitorFeePreview);
+    if (expectedDateInput) expectedDateInput.addEventListener("change", updateVisitorFeePreview);
+    if (stayEndDateInput) stayEndDateInput.addEventListener("change", updateVisitorFeePreview);
   },
 
   getToken() {
@@ -244,6 +287,7 @@ const TenantPortal = {
       this.loadComplaints(),
       this.loadSettlement(),
       this.loadMessData(),
+      this.loadTenantVisitors(),
     ]);
   },
 
@@ -1359,6 +1403,229 @@ const TenantPortal = {
         </div>
       `;
     }).join("");
+  },
+
+  /* ============================================================ */
+  /* VISITOR PASS & GUEST STAY METHODS                            */
+  /* ============================================================ */
+
+  openVisitorRequestModal() {
+    const form = document.getElementById("tenantVisitorRequestForm");
+    if (form) form.reset();
+
+    const todayStr = new Date().toISOString().split("T")[0];
+    const expDateInput = document.getElementById("tvExpectedDate");
+    const endDateInput = document.getElementById("tvStayEndDate");
+    if (expDateInput) expDateInput.value = todayStr;
+    if (endDateInput) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      endDateInput.value = tomorrow.toISOString().split("T")[0];
+    }
+
+    this.updateVisitorFeeCalculation();
+    if (this.modals.visitor) {
+      this.modals.visitor.show();
+    }
+  },
+
+  updateVisitorFeeCalculation() {
+    const visitTypeSelect = document.getElementById("tvVisitType");
+    const expectedDateInput = document.getElementById("tvExpectedDate");
+    const stayEndDateInput = document.getElementById("tvStayEndDate");
+    const endDateGroup = document.getElementById("tvEndDateGroup");
+    const feePreviewBox = document.getElementById("tvFeePreviewBox");
+    const nightsCountEl = document.getElementById("tvNightsCount");
+    const chargeAmountEl = document.getElementById("tvChargeAmount");
+
+    const isOvernight = visitTypeSelect && visitTypeSelect.value === "Overnight Guest Stay";
+    if (isOvernight) {
+      if (endDateGroup) endDateGroup.style.display = "block";
+      if (feePreviewBox) feePreviewBox.style.display = "block";
+
+      const start = expectedDateInput?.value;
+      const end = stayEndDateInput?.value;
+      let nights = 1;
+      if (start && end) {
+        const d1 = new Date(start);
+        const d2 = new Date(end);
+        const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+        nights = diffDays > 0 ? diffDays : 1;
+      }
+      if (nightsCountEl) nightsCountEl.textContent = `${nights} Night(s)`;
+      if (chargeAmountEl) chargeAmountEl.textContent = `₹${nights * 500}`;
+    } else {
+      if (endDateGroup) endDateGroup.style.display = "none";
+      if (feePreviewBox) feePreviewBox.style.display = "none";
+    }
+  },
+
+  async handleSubmitVisitorRequest(e) {
+    e.preventDefault();
+    const guestName = document.getElementById("tvGuestName")?.value.trim();
+    const guestPhone = document.getElementById("tvGuestPhone")?.value.trim();
+    const relationship = document.getElementById("tvRelationship")?.value;
+    const visitType = document.getElementById("tvVisitType")?.value;
+    const expectedDate = document.getElementById("tvExpectedDate")?.value;
+    const stayEndDate = document.getElementById("tvStayEndDate")?.value;
+    const purpose = document.getElementById("tvPurpose")?.value.trim();
+    const submitBtn = document.getElementById("btnSubmitTenantVisitor");
+
+    if (!guestName || !guestPhone || !expectedDate) {
+      this.showToast("Please fill in visitor name, phone, and date.", "warning");
+      return;
+    }
+
+    try {
+      if (submitBtn) submitBtn.disabled = true;
+
+      const isOvernight = visitType === "Overnight Guest Stay";
+      const startDateTime = `${expectedDate}T10:00:00`;
+      const endDateTime = isOvernight && stayEndDate ? `${stayEndDate}T10:00:00` : `${expectedDate}T20:00:00`;
+
+      await this.apiRequest("/tenant/visitors/request", {
+        method: "POST",
+        body: JSON.stringify({
+          visitor_name: guestName,
+          visitor_phone: guestPhone,
+          relationship: relationship || "Friend",
+          visit_type: isOvernight ? "Overnight Stay" : "Day Visit",
+          id_proof_type: "Aadhaar",
+          expected_arrival: startDateTime,
+          expected_departure: endDateTime,
+          purpose: purpose || null,
+        }),
+      });
+
+      this.showToast("Visitor pass requested successfully!", "success");
+      if (this.modals.visitor) this.modals.visitor.hide();
+      await this.loadTenantVisitors();
+    } catch (err) {
+      console.error("[TenantPortal] Visitor request error:", err);
+      this.showToast(err.message || "Failed to submit visitor request.", "danger");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  async loadTenantVisitors() {
+    const tableBody = document.getElementById("tenantVisitorsTableBody");
+    const activePassCard = document.getElementById("tenantActivePassCard");
+
+    try {
+      const passes = await this.apiRequest("/tenant/visitors");
+      this.renderVisitorsTable(passes);
+
+      // Look for any active pass (Approved or Checked In)
+      const activePass = passes.find((p) => p.status === "Approved" || p.status === "Checked In");
+      if (activePass && activePassCard) {
+        document.getElementById("tenantActivePassType").textContent = activePass.visit_type;
+        document.getElementById("tenantActivePassCode").textContent = activePass.pass_code;
+        document.getElementById("tenantActiveGuestName").textContent = `${activePass.visitor_name} (${activePass.relationship || "Guest"})`;
+        const arrDate = (activePass.expected_arrival || "").split("T")[0];
+        const depDate = (activePass.expected_departure || "").split("T")[0];
+        document.getElementById("tenantActiveDates").textContent = `Valid: ${arrDate}${depDate !== arrDate ? " to " + depDate : ""}`;
+        const statusEl = document.getElementById("tenantActiveStatus");
+        if (statusEl) {
+          statusEl.textContent = activePass.status === "Checked In" ? "INSIDE PG" : "APPROVED";
+          statusEl.className = activePass.status === "Checked In" ? "badge bg-warning text-dark mt-2 px-3 py-1 rounded-pill" : "badge bg-success mt-2 px-3 py-1 rounded-pill";
+        }
+        activePassCard.style.display = "block";
+      } else if (activePassCard) {
+        activePassCard.style.display = "none";
+      }
+    } catch (err) {
+      console.error("[TenantPortal] Load visitors failed:", err);
+      if (tableBody) {
+        tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger"><i class="bi bi-exclamation-circle me-1"></i>Could not load visitor passes.</td></tr>`;
+      }
+    }
+  },
+
+  renderVisitorsTable(passes) {
+    const tableBody = document.getElementById("tenantVisitorsTableBody");
+    if (!tableBody) return;
+
+    if (!passes || passes.length === 0) {
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center py-4 text-muted">
+            <i class="bi bi-person-x fs-4 d-block mb-1 text-secondary"></i>
+            No visitor passes requested yet. Click "Request Guest / Visitor Pass" above.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tableBody.innerHTML = passes.map((p) => {
+      let statusBadge = `<span class="badge bg-secondary-subtle text-secondary">${p.status}</span>`;
+      if (p.status === "Approved") {
+        statusBadge = `<span class="badge bg-success-subtle text-success">Approved</span>`;
+      } else if (p.status === "Checked In") {
+        statusBadge = `<span class="badge bg-primary-subtle text-primary">Inside PG</span>`;
+      } else if (p.status === "Checked Out") {
+        statusBadge = `<span class="badge bg-secondary-subtle text-secondary">Checked Out</span>`;
+      } else if (p.status === "Pending") {
+        statusBadge = `<span class="badge bg-warning-subtle text-warning-emphasis">Pending Review</span>`;
+      } else if (p.status === "Rejected") {
+        statusBadge = `<span class="badge bg-danger-subtle text-danger">Rejected</span>`;
+      } else if (p.status === "Cancelled") {
+        statusBadge = `<span class="badge bg-light text-muted border">Cancelled</span>`;
+      }
+
+      const typeBadge = p.visit_type === "Overnight Stay"
+        ? `<span class="badge bg-primary-subtle text-primary rounded-pill">Overnight Stay</span>`
+        : `<span class="badge bg-info-subtle text-info-emphasis rounded-pill">Day Visit</span>`;
+
+      const arrDate = (p.expected_arrival || "").split("T")[0];
+      const depDate = (p.expected_departure || "").split("T")[0];
+      const stayDates = p.visit_type === "Overnight Stay"
+        ? `<div>${this.escapeHtml(arrDate)} &ndash; ${this.escapeHtml(depDate)}</div><small class="text-muted">${p.total_nights || 1} Night(s)</small>`
+        : `<div>${this.escapeHtml(arrDate)}</div>`;
+
+      const feeHtml = p.total_charges > 0
+        ? `<span class="fw-bold text-dark">₹${p.total_charges}</span>`
+        : `<span class="text-muted small">Free</span>`;
+
+      const actionHtml = p.status === "Pending"
+        ? `<button class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1" onclick="TenantPortal.cancelVisitorPass(${p.id})"><i class="bi bi-x-circle me-1"></i>Cancel</button>`
+        : `<span class="text-muted small">&mdash;</span>`;
+
+      return `
+        <tr>
+          <td class="ps-4">
+            <span class="badge bg-light text-dark border font-monospace px-2 py-1">${this.escapeHtml(p.pass_code)}</span>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark">${this.escapeHtml(p.visitor_name)}</div>
+            <small class="text-muted">${this.escapeHtml(p.visitor_phone)} &bull; ${this.escapeHtml(p.relationship || "Guest")}</small>
+          </td>
+          <td>${typeBadge}</td>
+          <td>${stayDates}</td>
+          <td>${feeHtml}</td>
+          <td>${statusBadge}</td>
+          <td class="text-end pe-4">${actionHtml}</td>
+        </tr>
+      `;
+    }).join("");
+  },
+
+  async cancelVisitorPass(passId) {
+    if (!confirm("Are you sure you want to cancel this visitor pass request?")) {
+      return;
+    }
+
+    try {
+      await this.apiRequest(`/tenant/visitors/${passId}`, {
+        method: "DELETE",
+      });
+      this.showToast("Visitor pass request cancelled.", "info");
+      await this.loadTenantVisitors();
+    } catch (err) {
+      console.error("[TenantPortal] Cancel visitor pass error:", err);
+      this.showToast(err.message || "Failed to cancel visitor pass.", "danger");
+    }
   },
 
   showToast(message, type = "info") {

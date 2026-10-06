@@ -16,6 +16,7 @@ from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
+from app.models.visitor import VisitorPass, generate_pass_code
 from app.schemas.settlement import (
     TenantNoticeToVacateRequest,
     SettlementResponse,
@@ -31,6 +32,8 @@ from app.schemas.mess import (
     MessMenuResponse,
 )
 from app.routers.mess import to_menu_response, to_leave_response, DAYS_OF_WEEK, MEAL_TYPES
+from app.schemas.visitor import VisitorPassCreate, VisitorPassResponse
+from app.routers.visitors import serialize_visitor
 from app.schemas.tenant import (
     TenantChangePinRequest,
     TenantComplaintCreate,
@@ -762,5 +765,99 @@ def submit_meal_leave_request(
     db.commit()
     db.refresh(leave)
     return to_leave_response(leave)
+
+
+# ============================================================================
+# 8. VISITOR & GUEST PASS RESIDENT WORKFLOW
+# ============================================================================
+
+@router.get("/visitors", response_model=List[VisitorPassResponse])
+def get_tenant_visitor_passes(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Retrieve all visitor passes and overnight guest requests for the current resident."""
+    records = (
+        db.query(VisitorPass)
+        .filter(VisitorPass.customer_id == current_tenant.id)
+        .order_by(VisitorPass.created_at.desc())
+        .all()
+    )
+    return [serialize_visitor(r) for r in records]
+
+
+@router.post("/visitors/request", response_model=VisitorPassResponse, status_code=status.HTTP_201_CREATED)
+def request_visitor_pass(
+    payload: VisitorPassCreate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Resident submits request for day visitor entry or overnight guest stay."""
+    if payload.expected_departure < payload.expected_arrival:
+        raise HTTPException(status_code=400, detail="Expected departure cannot be before expected arrival.")
+
+    total_nights = 0
+    total_charges = 0.0
+    if payload.visit_type == "Overnight Stay":
+        days_diff = (payload.expected_departure.date() - payload.expected_arrival.date()).days
+        total_nights = max(days_diff, 1)
+        rate = 500.0  # Standard PG overnight guest charge: Rs. 500/night
+        total_charges = total_nights * rate
+        pass_status = "Pending"  # Overnight stays require admin approval
+    else:
+        rate = 0.0
+        pass_status = "Approved"  # Day visits are auto-approved for gate entry
+
+    pass_code = generate_pass_code()
+    while db.query(VisitorPass).filter(VisitorPass.pass_code == pass_code).first():
+        pass_code = generate_pass_code()
+
+    new_pass = VisitorPass(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        pass_code=pass_code,
+        visitor_name=payload.visitor_name,
+        visitor_phone=payload.visitor_phone,
+        relationship=payload.relationship,
+        visit_type=payload.visit_type,
+        id_proof_type=payload.id_proof_type,
+        id_proof_number=payload.id_proof_number,
+        expected_arrival=payload.expected_arrival,
+        expected_departure=payload.expected_departure,
+        status=pass_status,
+        total_nights=total_nights,
+        charge_per_night=rate,
+        total_charges=total_charges,
+        purpose=payload.purpose,
+        admin_notes="Requested via Resident Portal",
+    )
+
+    db.add(new_pass)
+    db.commit()
+    db.refresh(new_pass)
+    return serialize_visitor(new_pass)
+
+
+@router.delete("/visitors/{visitor_id}")
+def cancel_visitor_pass_request(
+    visitor_id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Resident cancels a pending or approved visitor request before check-in."""
+    pass_record = (
+        db.query(VisitorPass)
+        .filter(VisitorPass.id == visitor_id, VisitorPass.customer_id == current_tenant.id)
+        .first()
+    )
+    if not pass_record:
+        raise HTTPException(status_code=404, detail="Visitor pass not found")
+
+    if pass_record.status == "Checked In":
+        raise HTTPException(status_code=400, detail="Cannot cancel pass while visitor is checked in inside the premises")
+
+    pass_record.status = "Cancelled"
+    db.commit()
+    return {"message": "Visitor pass cancelled successfully", "id": visitor_id}
 
 
