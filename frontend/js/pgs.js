@@ -25,6 +25,10 @@ const PGsManager = {
     if (deleteModalEl && window.bootstrap) {
       this.modals.delete = new bootstrap.Modal(deleteModalEl);
     }
+    const roomMapModalEl = document.getElementById("roomMapModal");
+    if (roomMapModalEl && window.bootstrap) {
+      this.modals.roomMap = new bootstrap.Modal(roomMapModalEl);
+    }
 
     // Attach Event Listeners
     this.bindEvents();
@@ -250,6 +254,14 @@ const PGsManager = {
               <div class="btn-group btn-group-sm">
                 <button
                   type="button"
+                  class="btn btn-outline-info"
+                  onclick="PGsManager.openRoomMapModal(${pg.id}, '${this.escapeHtml(pg.name)}', '${this.escapeHtml(pg.city || '')}')"
+                  title="View Room & Bed Capacity Layout"
+                >
+                  <i class="bi bi-grid-3x3-gap-fill me-1"></i> Rooms
+                </button>
+                <button
+                  type="button"
                   class="btn btn-outline-secondary"
                   onclick="PGsManager.openEditModal(${pg.id})"
                   title="Edit PG Details"
@@ -270,9 +282,9 @@ const PGsManager = {
                 type="button"
                 class="btn btn-primary btn-sm"
                 onclick="PGsManager.handleManageCustomers(${pg.id}, '${this.escapeHtml(pg.name)}')"
-                title="Manage Customers (Step 4)"
+                title="Manage Residents"
               >
-                <i class="bi bi-person-lines-fill me-1"></i> Customers
+                <i class="bi bi-person-lines-fill me-1"></i> Residents
               </button>
             </div>
           </div>
@@ -575,6 +587,198 @@ const PGsManager = {
         toast.remove();
       }
     }, 4500);
+  },
+
+  async openRoomMapModal(pgId, pgName, pgCity) {
+    const titleEl = document.getElementById("roomMapPgName");
+    const subEl = document.getElementById("roomMapPgSubtitle");
+    const container = document.getElementById("roomMapContent");
+
+    if (titleEl) titleEl.textContent = `${pgName} - Room & Bed Map`;
+    if (subEl) subEl.textContent = `${pgCity || "Property"} • Real-time room occupancy and bed allocations`;
+
+    if (this.modals.roomMap) this.modals.roomMap.show();
+
+    if (container) {
+      container.innerHTML = `
+        <div class="text-center py-5 text-muted">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <p class="mb-0 fw-medium">Loading room layout and resident allocations...</p>
+        </div>
+      `;
+    }
+
+    try {
+      const residents = await apiFetch(`/customers?pg_id=${pgId}`);
+      this.renderRoomMap(container, pgId, pgName, residents || []);
+    } catch (err) {
+      if (container) {
+        container.innerHTML = `
+          <div class="alert alert-danger py-3">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>Failed to load room map: ${this.escapeHtml(err.message)}
+          </div>
+        `;
+      }
+    }
+  },
+
+  renderRoomMap(container, pgId, pgName, residents) {
+    if (!container) return;
+
+    if (!residents || residents.length === 0) {
+      container.innerHTML = `
+        <div class="text-center py-5">
+          <i class="bi bi-door-closed text-muted fs-1 mb-3 d-block"></i>
+          <h5 class="fw-bold text-dark">No Residents or Rooms Assigned Yet</h5>
+          <p class="text-muted small mb-4">Add your first resident to this PG to automatically generate room and bed cards.</p>
+          <button class="btn btn-primary rounded-pill px-4" onclick="PGsManager.modals.roomMap.hide(); CustomersManager.openAddModal(${pgId})">
+            <i class="bi bi-person-plus-fill me-1"></i> Add Resident to this PG
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    // Group residents by room_no
+    const roomsMap = {};
+    let activeBedsCount = 0;
+    let vacatedBedsCount = 0;
+
+    residents.forEach((r) => {
+      const roomKey = (r.room_no || "Unassigned").trim();
+      if (!roomsMap[roomKey]) {
+        roomsMap[roomKey] = [];
+      }
+      roomsMap[roomKey].push(r);
+      if (r.status === "active") {
+        activeBedsCount++;
+      } else {
+        vacatedBedsCount++;
+      }
+    });
+
+    const roomKeys = Object.keys(roomsMap).sort();
+    const totalBeds = activeBedsCount + vacatedBedsCount;
+    const occupancyPercent = totalBeds > 0 ? Math.round((activeBedsCount / totalBeds) * 100) : 0;
+
+    container.innerHTML = `
+      <!-- KPI Top Summary Strip -->
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="text-muted small fw-medium">Total Rooms</div>
+            <div class="fs-4 fw-bold text-dark mt-1">${roomKeys.length} Rooms</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-3 bg-success-subtle rounded-3 border border-success-subtle">
+            <div class="text-success small fw-semibold">Occupied Beds</div>
+            <div class="fs-4 fw-bold text-success mt-1">${activeBedsCount} Active</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-3 bg-warning-subtle rounded-3 border border-warning-subtle">
+            <div class="text-warning-emphasis small fw-semibold">Vacated / Available</div>
+            <div class="fs-4 fw-bold text-warning-emphasis mt-1">${vacatedBedsCount} Vacant</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-3 bg-primary-subtle rounded-3 border border-primary-subtle">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="text-primary small fw-semibold">Occupancy Rate</span>
+              <span class="fw-bold text-primary">${occupancyPercent}%</span>
+            </div>
+            <div class="progress mt-2" style="height: 8px;">
+              <div class="progress-bar bg-primary" role="progressbar" style="width: ${occupancyPercent}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Room Cards Grid -->
+      <div class="row g-3">
+        ${roomKeys
+          .map((room) => {
+            const occupants = roomsMap[room];
+            const activeInRoom = occupants.filter((o) => o.status === "active").length;
+
+            return `
+            <div class="col-md-6 col-lg-4">
+              <div class="room-card-box h-100">
+                <div class="room-card-header">
+                  <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-door-open-fill text-primary fs-5"></i>
+                    <strong class="text-dark">Room ${this.escapeHtml(room)}</strong>
+                  </div>
+                  <span class="badge ${activeInRoom > 0 ? "bg-success-subtle text-success border border-success-subtle" : "bg-secondary-subtle text-secondary"} rounded-pill">
+                    ${activeInRoom} ${activeInRoom === 1 ? "Occupant" : "Occupants"}
+                  </span>
+                </div>
+
+                <div class="p-3">
+                  ${occupants
+                    .map((occ) => {
+                      const isActive = occ.status === "active";
+                      if (isActive) {
+                        return `
+                        <div class="bed-slot bed-slot-active d-flex justify-content-between align-items-center">
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-success text-white px-2 py-1 small fw-semibold">
+                              ${this.escapeHtml(occ.bed_no || "Bed")}
+                            </span>
+                            <div>
+                              <div class="fw-bold text-dark small">${this.escapeHtml(occ.name)}</div>
+                              <div class="text-muted" style="font-size: 0.75rem;">₹${Number(occ.monthly_rent).toLocaleString("en-IN")}/mo</div>
+                            </div>
+                          </div>
+                          <div class="d-flex align-items-center gap-1">
+                            <a href="https://wa.me/91${this.escapeHtml(occ.phone)}?text=${encodeURIComponent(`Hello ${occ.name}, greeting from ${pgName}!`)}" target="_blank" class="btn btn-sm btn-outline-success border-0 px-1" title="Chat on WhatsApp">
+                              <i class="bi bi-whatsapp"></i>
+                            </a>
+                            <button
+                              class="btn btn-sm btn-light border px-2 py-0"
+                              style="font-size: 0.75rem;"
+                              onclick="PGsManager.modals.roomMap.hide(); CustomersManager.openViewModal(${occ.id})"
+                              title="View Resident Profile"
+                            >
+                              <i class="bi bi-person"></i>
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                      } else {
+                        return `
+                        <div class="bed-slot bed-slot-vacant d-flex justify-content-between align-items-center">
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-light text-secondary border px-2 py-1 small">
+                              ${this.escapeHtml(occ.bed_no || "Bed")}
+                            </span>
+                            <div>
+                              <div class="text-secondary small fw-medium">Vacant / Available</div>
+                              <div class="text-muted" style="font-size: 0.72rem;">Last: ${this.escapeHtml(occ.name)}</div>
+                            </div>
+                          </div>
+                          <button
+                            class="btn btn-sm btn-outline-primary px-2 py-1"
+                            style="font-size: 0.75rem;"
+                            onclick="PGsManager.modals.roomMap.hide(); CustomersManager.openAddModal(${pgId})"
+                            title="Assign Resident"
+                          >
+                            <i class="bi bi-plus-lg me-1"></i>Book
+                          </button>
+                        </div>
+                      `;
+                      }
+                    })
+                    .join("")}
+                </div>
+              </div>
+            </div>
+          `;
+          })
+          .join("")}
+      </div>
+    `;
   },
 
   escapeHtml(str) {

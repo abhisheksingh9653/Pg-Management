@@ -1869,6 +1869,34 @@
   </div>
 
   <!-- ============================================================== -->
+  <!-- MODAL: Room & Bed Capacity Visualizer                          -->
+  <!-- ============================================================== -->
+  <div class="modal fade" id="roomMapModal" tabindex="-1" aria-labelledby="roomMapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+      <div class="modal-content">
+        <div class="modal-header border-bottom py-3 bg-light">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-primary-subtle text-primary p-2">
+              <i class="bi bi-grid-3x3-gap-fill fs-5"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="roomMapPgName">Room & Bed Capacity Map</h5>
+              <div class="small text-muted" id="roomMapPgSubtitle">Real-time room occupancy and bed allocations</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4" id="roomMapContent">
+          <!-- Populated dynamically by PGsManager.openRoomMapModal -->
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
   <!-- MODAL: Auth Verification & Session Inspector                   -->
   <!-- ============================================================== -->
   <div class="modal fade" id="authVerifyModal" tabindex="-1" aria-labelledby="authVerifyModalLabel" aria-hidden="true">

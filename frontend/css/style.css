@@ -525,3 +525,52 @@ body {
 .activity-item:hover {
   background-color: #f8fafc;
 }
+
+/* Room & Bed Map Visualizer Styles */
+.room-card-box {
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-radius: 0.85rem;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.room-card-box:hover {
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
+  border-color: #cbd5e1;
+}
+
+.room-card-header {
+  background: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bed-slot {
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.5rem;
+  transition: all 0.2s ease;
+}
+
+.bed-slot:last-child {
+  margin-bottom: 0;
+}
+
+.bed-slot-active {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.bed-slot-vacant {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+
+.bed-slot-vacant:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
