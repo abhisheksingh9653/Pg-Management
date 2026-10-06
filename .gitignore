@@ -1,0 +1,25 @@
+# Python virtual environment and cache
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+
+# Environment variables & secrets
+backend/.env
+.env
+
+# Uploaded documents and customer files (Section 7)
+backend/uploads/
+uploads/
+
+# IDE and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+.DS_Store

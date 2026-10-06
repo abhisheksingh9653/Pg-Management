@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PG Management Dashboard - Properties & Customer Records</title>
+  
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Bootstrap 5 CSS -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+  />
+  
+  <!-- Bootstrap Icons -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+  />
+
+  <!-- Application Styles -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="bg-light">
+
+  <!-- Main Top Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark dashboard-navbar px-3 py-2 sticky-top shadow-sm">
+    <div class="container-fluid">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-white text-decoration-none" href="dashboard.html">
+        <div class="brand-badge">
+          <i class="bi bi-buildings"></i>
+        </div>
+        <div>
+          <span style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; letter-spacing: -0.2px;">PG Manager</span>
+          <span class="badge bg-primary-subtle text-primary ms-1 px-2 py-0" style="font-size: 0.65rem;">v2.0</span>
+        </div>
+      </a>
+
+      <!-- Navbar Right Controls -->
+      <div class="d-flex align-items-center gap-2">
+        <!-- Auth Profile Quick Trigger -->
+        <button
+          class="btn btn-outline-light btn-sm d-flex align-items-center gap-2 px-3 rounded-pill"
+          data-bs-toggle="modal"
+          data-bs-target="#authVerifyModal"
+          title="Session Details & Auth Verification"
+        >
+          <i class="bi bi-person-circle"></i>
+          <span class="d-none d-sm-inline small" id="usernameDisplay">Admin</span>
+        </button>
+
+        <!-- Change Password Modal Trigger -->
+        <button
+          class="btn btn-outline-light btn-sm d-flex align-items-center gap-2 px-3 rounded-pill"
+          data-bs-toggle="modal"
+          data-bs-target="#changePasswordModal"
+          title="Account Security & Password"
+        >
+          <i class="bi bi-key-fill"></i>
+          <span class="d-none d-sm-inline small">Change Password</span>
+        </button>
+
+        <!-- Logout Button -->
+        <button class="btn btn-danger btn-sm d-flex align-items-center gap-1 rounded-pill px-3" id="logoutBtn" title="Sign out">
+          <i class="bi bi-box-arrow-right"></i>
+          <span class="d-none d-sm-inline small">Logout</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Dashboard Container -->
+  <main class="container py-4">
+
+    <!-- Navigation Pills / Tab Switcher -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <ul class="nav dashboard-nav-pills shadow-sm" id="dashboardTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link active d-flex align-items-center gap-2"
+            id="nav-properties-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-properties"
+            type="button"
+            role="tab"
+            aria-controls="nav-properties"
+            aria-selected="true"
+          >
+            <i class="bi bi-buildings fs-6"></i>
+            <span>Properties & Branches</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-customers-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-customers"
+            type="button"
+            role="tab"
+            aria-controls="nav-customers"
+            aria-selected="false"
+          >
+            <i class="bi bi-people-fill fs-6"></i>
+            <span>Residents & Customers</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-payments-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-payments"
+            type="button"
+            role="tab"
+            aria-controls="nav-payments"
+            aria-selected="false"
+          >
+            <i class="bi bi-currency-rupee fs-6"></i>
+            <span>Rent & Payments</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-reports-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-reports"
+            type="button"
+            role="tab"
+            aria-controls="nav-reports"
+            aria-selected="false"
+          >
+            <i class="bi bi-graph-up-arrow fs-6"></i>
+            <span>Reports & Analytics</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+          data-bs-toggle="modal"
+          data-bs-target="#authVerifyModal"
+        >
+          <i class="bi bi-shield-check text-success me-1"></i> Auth Status
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab Content Panes -->
+    <div class="tab-content" id="dashboardTabsContent">
+
+      <!-- ============================================================== -->
+      <!-- TAB 1: Properties & Branches                                   -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade show active"
+        id="nav-properties"
+        role="tabpanel"
+        aria-labelledby="nav-properties-tab"
+        tabindex="0"
+      >
+        <!-- Title & Action Row -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">PG Buildings & Locations</h4>
+            <p class="text-muted small mb-0">
+              Manage your Paying Guest accommodations, view occupancy, and configure locations.
+            </p>
+          </div>
+          <div>
+            <button
+              type="button"
+              class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2"
+              onclick="PGsManager.openAddModal()"
+              id="addNewPgTopBtn"
+            >
+              <i class="bi bi-plus-lg fs-6"></i>
+              <span class="fw-semibold">Add New PG</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PG Stat Metrics Cards Row -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-primary">
+                <i class="bi bi-buildings"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Total Properties</div>
+                <div class="fs-4 fw-bold text-dark" id="statTotalPgs">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-success">
+                <i class="bi bi-check-circle-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Active Properties</div>
+                <div class="fs-4 fw-bold text-dark" id="statActivePgs">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-warning">
+                <i class="bi bi-pause-circle-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Inactive Properties</div>
+                <div class="fs-4 fw-bold text-dark" id="statInactivePgs">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-info">
+                <i class="bi bi-people-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Total Residents</div>
+                <div class="fs-4 fw-bold text-dark" id="statTotalResidents">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Property Filters & Search Bar Card -->
+        <div class="filter-card mb-4">
+          <div class="row g-2 align-items-center">
+            <!-- Search Input -->
+            <div class="col-md-6 col-lg-7">
+              <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-muted">
+                  <i class="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  class="form-control border-start-0 ps-0"
+                  id="pgSearchInput"
+                  placeholder="Search by PG name, city, or address..."
+                />
+              </div>
+            </div>
+
+            <!-- Status Filter Dropdown -->
+            <div class="col-sm-8 col-md-4 col-lg-3">
+              <div class="input-group">
+                <label class="input-group-text bg-light text-muted small" for="pgStatusFilter">Status</label>
+                <select class="form-select form-select-sm" id="pgStatusFilter">
+                  <option value="all">All Properties</option>
+                  <option value="active">Active Only</option>
+                  <option value="inactive">Inactive Only</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Action / Refresh Buttons -->
+            <div class="col-sm-4 col-md-2 col-lg-2 d-flex justify-content-end gap-1">
+              <button class="btn btn-outline-secondary w-100" id="refreshPgsBtn" title="Refresh Property List">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PG Property Cards Grid -->
+        <div class="row g-4" id="pgsGridContainer">
+          <!-- Dynamically filled by pgs.js -->
+        </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- TAB 2: Residents & Customers                                   -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-customers"
+        role="tabpanel"
+        aria-labelledby="nav-customers-tab"
+        tabindex="0"
+      >
+        <!-- Title & Action Row -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">Resident & Customer Records</h4>
+            <p class="text-muted small mb-0">
+              Manage resident profiles, room and bed assignments, monthly rent, deposits, and ID documents.
+            </p>
+          </div>
+          <div>
+            <button
+              type="button"
+              class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2"
+              onclick="CustomersManager.openAddModal()"
+              id="addNewCustomerTopBtn"
+            >
+              <i class="bi bi-person-plus fs-6"></i>
+              <span class="fw-semibold">Register Resident</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Customer Stat Metrics Cards Row -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-primary">
+                <i class="bi bi-people-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Total Registered</div>
+                <div class="fs-4 fw-bold text-dark" id="statTotalResidentsCount">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-success">
+                <i class="bi bi-person-check-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Active Residents</div>
+                <div class="fs-4 fw-bold text-dark" id="statActiveResidentsCount">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-warning">
+                <i class="bi bi-person-x-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Vacated / Past</div>
+                <div class="fs-4 fw-bold text-dark" id="statVacatedResidentsCount">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-info">
+                <i class="bi bi-currency-rupee"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Active Rent Roll</div>
+                <div class="fs-4 fw-bold text-dark" id="statMonthlyRentRoll">₹0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Card for Customers -->
+        <div class="filter-card mb-4">
+          <div class="row g-2 align-items-center">
+            <!-- Search Input -->
+            <div class="col-md-5 col-lg-5">
+              <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-muted">
+                  <i class="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  class="form-control border-start-0 ps-0"
+                  id="customerSearchInput"
+                  placeholder="Search by resident name, phone, room, or bed..."
+                />
+              </div>
+            </div>
+
+            <!-- Property Filter -->
+            <div class="col-sm-6 col-md-3 col-lg-3">
+              <div class="input-group">
+                <label class="input-group-text bg-light text-muted small" for="customerPgFilter">Property</label>
+                <select class="form-select form-select-sm" id="customerPgFilter">
+                  <option value="all">All Properties</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="col-sm-6 col-md-2 col-lg-2">
+              <div class="input-group">
+                <label class="input-group-text bg-light text-muted small" for="customerStatusFilter">Status</label>
+                <select class="form-select form-select-sm" id="customerStatusFilter">
+                  <option value="all">All</option>
+                  <option value="active">Active</option>
+                  <option value="vacated">Vacated</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Refresh Button -->
+            <div class="col-md-2 col-lg-2 d-flex justify-content-end gap-1">
+              <button class="btn btn-outline-secondary w-100" id="refreshCustomersBtn" title="Refresh Resident List">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Residents Table Card -->
+        <div class="table-card">
+          <div class="p-3 bg-white border-bottom d-flex align-items-center justify-content-between">
+            <h6 class="fw-bold mb-0 text-dark">Resident Directory</h6>
+            <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill" id="customerResultCount">0 Residents</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th style="min-width: 220px;">Resident Name & Contact</th>
+                  <th>Assigned Property & Room</th>
+                  <th>Monthly Rent & Deposit</th>
+                  <th>Check-In Date</th>
+                  <th>ID Verification</th>
+                  <th>Status</th>
+                  <th class="text-end" style="min-width: 140px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody">
+                <!-- Dynamically populated by customers.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- TAB 3: Rent & Payments                                         -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-payments"
+        role="tabpanel"
+        aria-labelledby="nav-payments-tab"
+        tabindex="0"
+      >
+        <!-- Title & Action Row -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">Rent Collection & Fee Records</h4>
+            <p class="text-muted small mb-0">
+              Record incoming payments, track pending balances, print verified receipts, and monitor property revenue.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              class="btn btn-outline-warning d-flex align-items-center gap-2 rounded-pill px-3 py-2 shadow-sm"
+              onclick="PaymentsManager.openPendingDuesModal()"
+              id="viewPendingDuesTopBtn"
+            >
+              <i class="bi bi-clock-history"></i>
+              <span class="fw-semibold">Pending Dues</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2"
+              onclick="PaymentsManager.openRecordModal()"
+              id="recordPaymentTopBtn"
+            >
+              <i class="bi bi-cash-stack fs-6"></i>
+              <span class="fw-semibold">Record Payment</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Payment Stat Metrics Cards Row -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-success">
+                <i class="bi bi-cash-coin"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Collected This Month</div>
+                <div class="fs-4 fw-bold text-success" id="statCollectedMonth">₹0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-warning">
+                <i class="bi bi-hourglass-split"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Outstanding Dues</div>
+                <div class="fs-4 fw-bold text-danger" id="statPendingDues">₹0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-primary">
+                <i class="bi bi-receipt"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Paid Receipts (Month)</div>
+                <div class="fs-4 fw-bold text-dark" id="statPaidCount">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-info">
+                <i class="bi bi-people"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Residents With Dues</div>
+                <div class="fs-4 fw-bold text-warning" id="statPendingCount">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Card for Payments -->
+        <div class="filter-card mb-4">
+          <div class="row g-2 align-items-center">
+            <!-- Search Input -->
+            <div class="col-md-4 col-lg-3">
+              <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-muted">
+                  <i class="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  class="form-control border-start-0 ps-0"
+                  id="paymentSearchInput"
+                  placeholder="Search receipt, name, room, ref..."
+                />
+              </div>
+            </div>
+
+            <!-- Month Filter -->
+            <div class="col-sm-6 col-md-2 col-lg-2">
+              <div class="input-group">
+                <label class="input-group-text bg-light text-muted small" for="paymentMonthFilter">Month</label>
+                <input type="month" class="form-control form-control-sm" id="paymentMonthFilter" />
+              </div>
+            </div>
+
+            <!-- Property Filter -->
+            <div class="col-sm-6 col-md-2 col-lg-2">
+              <select class="form-select form-select-sm" id="paymentPgFilter">
+                <option value="all">All Properties</option>
+              </select>
+            </div>
+
+            <!-- Payment Mode Filter -->
+            <div class="col-sm-6 col-md-2 col-lg-2">
+              <select class="form-select form-select-sm" id="paymentModeFilter">
+                <option value="all">All Modes</option>
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="col-sm-6 col-md-2 col-lg-2">
+              <select class="form-select form-select-sm" id="paymentStatusFilter">
+                <option value="all">All Statuses</option>
+                <option value="paid">Paid</option>
+                <option value="partial">Partial</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+            </div>
+
+            <!-- Refresh Button -->
+            <div class="col-md-1 col-lg-1 d-flex justify-content-end">
+              <button class="btn btn-outline-secondary btn-sm w-100" id="refreshPaymentsBtn" title="Refresh Payments">
+                <i class="bi bi-arrow-clockwise"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payments Table Card -->
+        <div class="table-card">
+          <div class="p-3 bg-white border-bottom d-flex align-items-center justify-content-between">
+            <h6 class="fw-bold mb-0 text-dark">Payment Transactions</h6>
+            <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill" id="paymentResultCount">0 Records</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Receipt # & Date</th>
+                  <th>Resident & Room</th>
+                  <th>Billing Month</th>
+                  <th>Amount Paid / Due</th>
+                  <th>Payment Mode & Ref</th>
+                  <th>Status</th>
+                  <th class="text-end" style="min-width: 140px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsTableBody">
+                <!-- Dynamically populated by payments.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- TAB 4: Reports & Analytics                                     -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-reports"
+        role="tabpanel"
+        aria-labelledby="nav-reports-tab"
+        tabindex="0"
+      >
+        <!-- Title & Filter Controls -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">Analytics, Reports & Data Exports</h4>
+            <p class="text-muted small mb-0">
+              Overview of financial performance, collection efficiency, occupancy statistics, and downloadable CSV records.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="max-width: 200px;">
+              <span class="input-group-text bg-light text-muted small"><i class="bi bi-calendar3"></i></span>
+              <input type="month" class="form-control" id="reportsMonthFilter" />
+            </div>
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm"
+              id="refreshReportsBtn"
+            >
+              <i class="bi bi-arrow-clockwise"></i>
+              <span>Refresh Analytics</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Row 1: Financial & Revenue Metrics -->
+        <div class="row g-3 mb-4">
+          <!-- Expected Monthly Rent -->
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted small fw-medium">Expected Rent (Month)</span>
+                <div class="stat-icon stat-icon-primary" style="width: 36px; height: 36px; font-size: 1rem;">
+                  <i class="bi bi-wallet2"></i>
+                </div>
+              </div>
+              <div class="fs-4 fw-bold text-dark" id="repExpectedRent">₹0</div>
+              <div class="text-muted small" style="font-size: 0.75rem;">Total active lease commitment</div>
+            </div>
+          </div>
+
+          <!-- Collected This Month -->
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted small fw-medium">Collected This Month</span>
+                <div class="stat-icon stat-icon-success" style="width: 36px; height: 36px; font-size: 1rem;">
+                  <i class="bi bi-cash-coin"></i>
+                </div>
+              </div>
+              <div class="fs-4 fw-bold text-success" id="repCollectedMonth">₹0</div>
+              <div class="d-flex align-items-center gap-2 mt-2">
+                <div class="progress progress-collection flex-grow-1">
+                  <div class="progress-bar bg-success" id="repCollectionProgressBar" style="width: 0%;"></div>
+                </div>
+                <span class="small fw-bold text-dark" id="repCollectionRate" style="font-size: 0.75rem;">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pending Rent Balance -->
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted small fw-medium">Pending Dues (Month)</span>
+                <div class="stat-icon stat-icon-warning" style="width: 36px; height: 36px; font-size: 1rem;">
+                  <i class="bi bi-hourglass-split"></i>
+                </div>
+              </div>
+              <div class="fs-4 fw-bold text-danger" id="repPendingMonth">₹0</div>
+              <div class="text-muted small" style="font-size: 0.75rem;">Outstanding rent this cycle</div>
+            </div>
+          </div>
+
+          <!-- All-Time Collections -->
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted small fw-medium">All-Time Revenue</span>
+                <div class="stat-icon stat-icon-info" style="width: 36px; height: 36px; font-size: 1rem;">
+                  <i class="bi bi-graph-up"></i>
+                </div>
+              </div>
+              <div class="fs-4 fw-bold text-primary" id="repAllTimeCollected">₹0</div>
+              <div class="text-muted small" style="font-size: 0.75rem;">Total lifetime rent collected</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Row 2: Occupancy & Escrow Metrics -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-4">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-primary">
+                <i class="bi bi-person-check-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Active Residents</div>
+                <div class="fs-5 fw-bold text-dark" id="repActiveResidents">0 Active</div>
+                <div class="text-muted small" id="repVacatedResidents" style="font-size: 0.75rem;">0 Vacated</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-4">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-warning">
+                <i class="bi bi-shield-lock-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Security Deposits Held</div>
+                <div class="fs-5 fw-bold text-dark" id="repDepositHeld">₹0</div>
+                <div class="text-muted small" style="font-size: 0.75rem;">Refundable deposits in escrow</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-4">
+            <div class="stat-card d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-info">
+                <i class="bi bi-buildings"></i>
+              </div>
+              <div>
+                <div class="text-muted small fw-medium">Property Portfolio</div>
+                <div class="fs-5 fw-bold text-dark" id="repTotalProperties">0 Active</div>
+                <div class="text-muted small" style="font-size: 0.75rem;">Registered PG properties</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: One-Click CSV Data Exports -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+          <div class="card-header bg-white py-3 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+              </div>
+              <h6 class="fw-bold text-dark mb-0">Export Business Data (CSV / Excel)</h6>
+            </div>
+          </div>
+          <div class="card-body p-4">
+            <div class="row g-3">
+              <!-- Export 1: Residents -->
+              <div class="col-md-4">
+                <div class="export-card h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                      <i class="bi bi-people-fill text-primary fs-5"></i>
+                      <h6 class="fw-bold mb-0 text-dark">Residents Directory</h6>
+                    </div>
+                    <p class="text-muted small mb-3">
+                      Complete resident roster with room numbers, contact info, emergency contacts, KYC ID numbers, and status.
+                    </p>
+                  </div>
+                  <button class="btn btn-outline-primary btn-sm w-100 rounded-pill d-flex align-items-center justify-content-center gap-2" id="exportCustomersBtn">
+                    <i class="bi bi-download"></i>
+                    <span>Download Residents CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Export 2: Payments -->
+              <div class="col-md-4">
+                <div class="export-card h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                      <i class="bi bi-receipt text-success fs-5"></i>
+                      <h6 class="fw-bold mb-0 text-dark">Payments Ledger</h6>
+                    </div>
+                    <p class="text-muted small mb-3">
+                      Transaction audit trail including receipt numbers, payment dates, modes (UPI/Cash), references, and amounts paid.
+                    </p>
+                  </div>
+                  <button class="btn btn-outline-success btn-sm w-100 rounded-pill d-flex align-items-center justify-content-center gap-2" id="exportPaymentsBtn">
+                    <i class="bi bi-download"></i>
+                    <span>Download Payments CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Export 3: Pending Dues -->
+              <div class="col-md-4">
+                <div class="export-card h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                      <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+                      <h6 class="fw-bold mb-0 text-dark">Outstanding Dues</h6>
+                    </div>
+                    <p class="text-muted small mb-3">
+                      Filtered list of active residents with pending monthly rent balances, phone numbers, and payment status for quick follow-ups.
+                    </p>
+                  </div>
+                  <button class="btn btn-outline-warning btn-sm w-100 rounded-pill d-flex align-items-center justify-content-center gap-2 text-dark" id="exportPendingDuesBtn">
+                    <i class="bi bi-download"></i>
+                    <span>Download Dues CSV</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Recent Activity Feeds Split View -->
+        <div class="row g-4">
+          <!-- Recent Payments Feed -->
+          <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-clock-history text-success"></i>
+                  <h6 class="fw-bold text-dark mb-0">Recent Payment Transactions</h6>
+                </div>
+                <span class="badge bg-light text-muted">Latest 5</span>
+              </div>
+              <div class="card-body p-0" id="recentPaymentsList">
+                <div class="p-4 text-center text-muted small">Loading transactions...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Check-ins Feed -->
+          <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-person-plus text-primary"></i>
+                  <h6 class="fw-bold text-dark mb-0">Recent Resident Check-ins</h6>
+                </div>
+                <span class="badge bg-light text-muted">Latest 5</span>
+              </div>
+              <div class="card-body p-0" id="recentCheckinsList">
+                <div class="p-4 text-center text-muted small">Loading check-ins...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ============================================================== -->
+  <!-- MODALS: PG Property Modals                                     -->
+  <!-- ============================================================== -->
+
+  <!-- Add New PG Modal -->
+  <div class="modal fade" id="addPgModal" tabindex="-1" aria-labelledby="addPgModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="addPgForm" autocomplete="off">
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-building-add fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="addPgModalLabel">Add New PG Property</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="addPgAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="addPgName" class="form-label small fw-semibold">PG Property Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                id="addPgName"
+                placeholder="e.g. Royal Comfort PG"
+                required
+                minlength="2"
+                maxlength="100"
+              />
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="addPgCity" class="form-label small fw-semibold">City</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addPgCity"
+                  placeholder="e.g. Bengaluru"
+                  maxlength="100"
+                />
+              </div>
+              <div class="col-md-6">
+                <label for="addPgContact" class="form-label small fw-semibold">Contact Mobile</label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="addPgContact"
+                  placeholder="10 digits e.g. 9876543210"
+                  maxlength="15"
+                />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="addPgAddress" class="form-label small fw-semibold">Street Address / Landmark</label>
+              <input
+                type="text"
+                class="form-control"
+                id="addPgAddress"
+                placeholder="e.g. #42 5th Main, Koramangala"
+                maxlength="255"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label for="addPgStatus" class="form-label small fw-semibold">Status</label>
+              <select class="form-select" id="addPgStatus">
+                <option value="active" selected>Active (Accepting Residents)</option>
+                <option value="inactive">Inactive (Temporarily Suspended)</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="addPgDescription" class="form-label small fw-semibold">Description / Notes</label>
+              <textarea
+                class="form-control"
+                id="addPgDescription"
+                rows="3"
+                placeholder="Facilities, room sharing configurations, food availability, etc."
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="addPgSubmitBtn">
+              <span id="addPgSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Create Property</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit PG Modal -->
+  <div class="modal fade" id="editPgModal" tabindex="-1" aria-labelledby="editPgModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="editPgForm" autocomplete="off">
+          <input type="hidden" id="editPgId" />
+
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="editPgModalLabel">Edit PG Property</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="editPgAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="editPgName" class="form-label small fw-semibold">PG Property Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                id="editPgName"
+                required
+                minlength="2"
+                maxlength="100"
+              />
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="editPgCity" class="form-label small fw-semibold">City</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editPgCity"
+                  maxlength="100"
+                />
+              </div>
+              <div class="col-md-6">
+                <label for="editPgContact" class="form-label small fw-semibold">Contact Mobile</label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="editPgContact"
+                  placeholder="10 digits e.g. 9876543210"
+                  maxlength="15"
+                />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="editPgAddress" class="form-label small fw-semibold">Street Address / Landmark</label>
+              <input
+                type="text"
+                class="form-control"
+                id="editPgAddress"
+                maxlength="255"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label for="editPgStatus" class="form-label small fw-semibold">Status</label>
+              <select class="form-select" id="editPgStatus">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="editPgDescription" class="form-label small fw-semibold">Description / Notes</label>
+              <textarea
+                class="form-control"
+                id="editPgDescription"
+                rows="3"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="editPgSubmitBtn">
+              <span id="editPgSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete PG Modal -->
+  <div class="modal fade" id="deletePgModal" tabindex="-1" aria-labelledby="deletePgModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-bottom-0 pb-0">
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-center pt-0 px-4">
+          <div class="rounded-circle bg-danger-subtle text-danger mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 64px; height: 64px;">
+            <i class="bi bi-trash3-fill fs-2"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">Delete PG Property</h5>
+          <p class="text-muted small mb-3">
+            Are you sure you want to permanently delete <strong id="deletePgNameDisplay">this property</strong>?
+            This action cannot be undone.
+          </p>
+
+          <div id="deletePgCustomerWarning" class="text-start mb-3 d-none">
+            <!-- Populated dynamically if customers exist -->
+          </div>
+        </div>
+        <div class="modal-footer bg-light justify-content-center gap-2">
+          <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger px-4 d-flex align-items-center gap-2" id="confirmDeletePgBtn">
+            <span id="deletePgSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+            <span>Yes, Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODALS: Resident / Customer Modals                             -->
+  <!-- ============================================================== -->
+
+  <!-- Add New Customer Modal -->
+  <div class="modal fade" id="addCustomerModal" tabindex="-1" aria-labelledby="addCustomerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form id="addCustomerForm" autocomplete="off">
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-person-plus-fill fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="addCustomerModalLabel">Register New Resident</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="addCustomerAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="addCustomerPgId" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select" id="addCustomerPgId" required>
+                  <option value="" disabled selected>-- Select Property --</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="addCustomerName" class="form-label small fw-semibold">Resident Full Name <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addCustomerName"
+                  placeholder="e.g. Rahul Sharma"
+                  required
+                  minlength="2"
+                  maxlength="100"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="addCustomerPhone" class="form-label small fw-semibold">Phone Number <span class="text-danger">*</span></label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="addCustomerPhone"
+                  placeholder="10-digit mobile e.g. 9876543210"
+                  required
+                  maxlength="15"
+                />
+              </div>
+
+              <div class="col-md-6">
+                <label for="addCustomerEmail" class="form-label small fw-semibold">Email Address</label>
+                <input
+                  type="email"
+                  class="form-control"
+                  id="addCustomerEmail"
+                  placeholder="e.g. rahul@example.com"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label for="addCustomerRoom" class="form-label small fw-semibold">Room Number <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addCustomerRoom"
+                  placeholder="e.g. 101, A-2"
+                  required
+                  maxlength="20"
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="addCustomerBed" class="form-label small fw-semibold">Bed Allocation</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addCustomerBed"
+                  placeholder="e.g. Bed 1, Single"
+                  maxlength="20"
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="addCustomerJoiningDate" class="form-label small fw-semibold">Joining / Check-in Date <span class="text-danger">*</span></label>
+                <input
+                  type="date"
+                  class="form-control"
+                  id="addCustomerJoiningDate"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="addCustomerRent" class="form-label small fw-semibold">Monthly Rent (₹) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light">₹</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control"
+                    id="addCustomerRent"
+                    placeholder="e.g. 7500"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="addCustomerDeposit" class="form-label small fw-semibold">Security Deposit (₹)</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light">₹</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control"
+                    id="addCustomerDeposit"
+                    placeholder="e.g. 5000"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="addCustomerIdType" class="form-label small fw-semibold">ID Proof Type</label>
+                <select class="form-select" id="addCustomerIdType">
+                  <option value="">-- Optional ID Type --</option>
+                  <option value="Aadhaar Card">Aadhaar Card</option>
+                  <option value="PAN Card">PAN Card</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Driving License">Driving License</option>
+                  <option value="Voter ID">Voter ID</option>
+                  <option value="College / Employee ID">College / Employee ID</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="addCustomerIdNumber" class="form-label small fw-semibold">ID Document Number</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addCustomerIdNumber"
+                  placeholder="e.g. 1234 5678 9012"
+                  maxlength="50"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="addCustomerEmergencyName" class="form-label small fw-semibold">Emergency Contact Person</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="addCustomerEmergencyName"
+                  placeholder="Parent / Guardian Name"
+                  maxlength="100"
+                />
+              </div>
+
+              <div class="col-md-6">
+                <label for="addCustomerEmergencyPhone" class="form-label small fw-semibold">Emergency Contact Phone</label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="addCustomerEmergencyPhone"
+                  placeholder="10-digit phone"
+                  maxlength="15"
+                />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="addCustomerAddress" class="form-label small fw-semibold">Permanent Home Address</label>
+              <input
+                type="text"
+                class="form-control"
+                id="addCustomerAddress"
+                placeholder="Permanent residential address"
+                maxlength="255"
+              />
+            </div>
+
+            <div class="mb-2">
+              <label for="addCustomerNotes" class="form-label small fw-semibold">Special Remarks / Notes</label>
+              <textarea
+                class="form-control"
+                id="addCustomerNotes"
+                rows="2"
+                placeholder="Food preferences, vehicle details, etc."
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="addCustomerSubmitBtn">
+              <span id="addCustomerSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Register Resident</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Customer Modal -->
+  <div class="modal fade" id="editCustomerModal" tabindex="-1" aria-labelledby="editCustomerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form id="editCustomerForm" autocomplete="off">
+          <input type="hidden" id="editCustomerId" />
+
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="editCustomerModalLabel">Edit Resident Details</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="editCustomerAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="editCustomerPgId" class="form-label small fw-semibold">PG Property</label>
+                <select class="form-select" id="editCustomerPgId" disabled></select>
+                <small class="text-muted" style="font-size: 0.75rem;">Property cannot be changed directly.</small>
+              </div>
+
+              <div class="col-md-6">
+                <label for="editCustomerName" class="form-label small fw-semibold">Resident Full Name <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerName"
+                  required
+                  minlength="2"
+                  maxlength="100"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="editCustomerPhone" class="form-label small fw-semibold">Phone Number <span class="text-danger">*</span></label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="editCustomerPhone"
+                  required
+                  maxlength="15"
+                />
+              </div>
+
+              <div class="col-md-6">
+                <label for="editCustomerEmail" class="form-label small fw-semibold">Email Address</label>
+                <input
+                  type="email"
+                  class="form-control"
+                  id="editCustomerEmail"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label for="editCustomerRoom" class="form-label small fw-semibold">Room Number <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerRoom"
+                  required
+                  maxlength="20"
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="editCustomerBed" class="form-label small fw-semibold">Bed Allocation</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerBed"
+                  maxlength="20"
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="editCustomerJoiningDate" class="form-label small fw-semibold">Check-in Date <span class="text-danger">*</span></label>
+                <input
+                  type="date"
+                  class="form-control"
+                  id="editCustomerJoiningDate"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label for="editCustomerRent" class="form-label small fw-semibold">Monthly Rent (₹) <span class="text-danger">*</span></label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control"
+                  id="editCustomerRent"
+                  required
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="editCustomerDeposit" class="form-label small fw-semibold">Security Deposit (₹)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control"
+                  id="editCustomerDeposit"
+                />
+              </div>
+
+              <div class="col-md-4">
+                <label for="editCustomerStatus" class="form-label small fw-semibold">Resident Status</label>
+                <select class="form-select" id="editCustomerStatus">
+                  <option value="active">Active</option>
+                  <option value="vacated">Vacated</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="editCustomerIdType" class="form-label small fw-semibold">ID Proof Type</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerIdType"
+                  placeholder="e.g. Aadhaar Card"
+                  maxlength="50"
+                />
+              </div>
+
+              <div class="col-md-6">
+                <label for="editCustomerIdNumber" class="form-label small fw-semibold">ID Document Number</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerIdNumber"
+                  maxlength="50"
+                />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="editCustomerEmergencyName" class="form-label small fw-semibold">Emergency Contact Person</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="editCustomerEmergencyName"
+                  maxlength="100"
+                />
+              </div>
+
+              <div class="col-md-6">
+                <label for="editCustomerEmergencyPhone" class="form-label small fw-semibold">Emergency Contact Phone</label>
+                <input
+                  type="tel"
+                  class="form-control"
+                  id="editCustomerEmergencyPhone"
+                  maxlength="15"
+                />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="editCustomerAddress" class="form-label small fw-semibold">Permanent Home Address</label>
+              <input
+                type="text"
+                class="form-control"
+                id="editCustomerAddress"
+                maxlength="255"
+              />
+            </div>
+
+            <div class="mb-2">
+              <label for="editCustomerNotes" class="form-label small fw-semibold">Special Remarks / Notes</label>
+              <textarea
+                class="form-control"
+                id="editCustomerNotes"
+                rows="2"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="editCustomerSubmitBtn">
+              <span id="editCustomerSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Customer Details & Document Upload Modal -->
+  <div class="modal fade" id="viewCustomerModal" tabindex="-1" aria-labelledby="viewCustomerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-info-subtle text-info p-2">
+              <i class="bi bi-person-badge fs-5"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="viewCustomerName">Resident Profile</h5>
+              <small class="text-muted" id="viewCustomerPhone">-</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <h6 class="fw-bold mb-2 text-dark small text-uppercase">Accommodation Info</h6>
+                <div class="small mb-1"><strong class="text-muted">Property:</strong> <span id="viewCustomerPg">-</span></div>
+                <div class="small mb-1"><strong class="text-muted">Room & Bed:</strong> <span id="viewCustomerRoomBed">-</span></div>
+                <div class="small mb-1"><strong class="text-muted">Monthly Rent:</strong> <span id="viewCustomerRent" class="text-success fw-bold">-</span></div>
+                <div class="small"><strong class="text-muted">Deposit Held:</strong> <span id="viewCustomerDeposit">-</span></div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <h6 class="fw-bold mb-2 text-dark small text-uppercase">Contact & Personal</h6>
+                <div class="small mb-1"><strong class="text-muted">Email:</strong> <span id="viewCustomerEmail">-</span></div>
+                <div class="small mb-1"><strong class="text-muted">Emergency Contact:</strong> <span id="viewCustomerEmergency">-</span></div>
+                <div class="small mb-1"><strong class="text-muted">Permanent Address:</strong> <span id="viewCustomerAddress">-</span></div>
+                <div class="small"><strong class="text-muted">Remarks:</strong> <span id="viewCustomerNotes">-</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Document Upload Section -->
+          <div class="card border">
+            <div class="card-header bg-white py-2">
+              <h6 class="fw-bold mb-0 text-dark small"><i class="bi bi-file-earmark-person me-1 text-primary"></i> KYC / ID Proof Document</h6>
+            </div>
+            <div class="card-body">
+              <div id="viewCustomerDocSection"></div>
+
+              <form id="customerDocUploadForm" class="mt-3">
+                <div id="customerDocAlert" class="alert alert-danger small d-none mb-2"></div>
+                <label for="customerDocFile" class="form-label small fw-semibold">Upload ID Document (PDF, JPG, PNG max 5MB)</label>
+                <div class="input-group">
+                  <input type="file" class="form-control form-control-sm" id="customerDocFile" accept=".pdf,.jpg,.jpeg,.png,.webp" required />
+                  <button type="submit" class="btn btn-primary btn-sm" id="customerDocSubmitBtn">
+                    <i class="bi bi-cloud-arrow-up me-1"></i> Upload Document
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close Profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vacate Customer Confirmation Modal -->
+  <div class="modal fade" id="vacateCustomerModal" tabindex="-1" aria-labelledby="vacateCustomerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-warning-subtle text-warning p-2">
+              <i class="bi bi-box-arrow-right fs-5"></i>
+            </div>
+            <h5 class="modal-title fw-bold text-dark" id="vacateCustomerModalLabel">Mark Resident as Vacated</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            You are about to mark <strong id="vacateCustomerNameDisplay" class="text-dark">this resident</strong> as checked out / vacated. Their bed allocation will be freed up.
+          </p>
+
+          <div class="mb-3">
+            <label for="vacateCustomerDate" class="form-label small fw-semibold">Vacate / Departure Date</label>
+            <input type="date" class="form-control" id="vacateCustomerDate" required />
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-warning d-flex align-items-center gap-2" id="confirmVacateCustomerBtn">
+            <span id="vacateCustomerSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+            <span>Confirm Vacate</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Customer Modal -->
+  <div class="modal fade" id="deleteCustomerModal" tabindex="-1" aria-labelledby="deleteCustomerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-bottom-0 pb-0">
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-center pt-0 px-4">
+          <div class="rounded-circle bg-danger-subtle text-danger mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 64px; height: 64px;">
+            <i class="bi bi-trash3-fill fs-2"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">Delete Resident Record</h5>
+          <p class="text-muted small mb-0">
+            Are you sure you want to permanently remove <strong id="deleteCustomerNameDisplay">this resident</strong>? This record cannot be recovered.
+          </p>
+        </div>
+        <div class="modal-footer bg-light justify-content-center gap-2">
+          <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger px-4 d-flex align-items-center gap-2" id="confirmDeleteCustomerBtn">
+            <span id="deleteCustomerSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+            <span>Yes, Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODALS: Payment & Billing Modals                               -->
+  <!-- ============================================================== -->
+
+  <!-- Record Payment Modal -->
+  <div class="modal fade" id="recordPaymentModal" tabindex="-1" aria-labelledby="recordPaymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="recordPaymentForm" autocomplete="off">
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-success-subtle text-success p-2">
+                <i class="bi bi-cash-stack fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="recordPaymentModalLabel">Record Rent Payment</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="recordPaymentAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="recordPaymentCustomer" class="form-label small fw-semibold">Select Resident <span class="text-danger">*</span></label>
+              <select class="form-select" id="recordPaymentCustomer" required>
+                <option value="" disabled selected>-- Select Resident --</option>
+              </select>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="recordPaymentMonth" class="form-label small fw-semibold">Billing Month <span class="text-danger">*</span></label>
+                <input type="month" class="form-control" id="recordPaymentMonth" required />
+              </div>
+              <div class="col-md-6">
+                <label for="recordPaymentDate" class="form-label small fw-semibold">Payment Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="recordPaymentDate" required />
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="recordPaymentTotalDue" class="form-label small fw-semibold">Rent Due (₹)</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light">₹</span>
+                  <input type="number" step="0.01" min="0" class="form-control" id="recordPaymentTotalDue" placeholder="e.g. 7500" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label for="recordPaymentAmount" class="form-label small fw-semibold">Amount Paid (₹) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light">₹</span>
+                  <input type="number" step="0.01" min="0.01" class="form-control" id="recordPaymentAmount" placeholder="e.g. 7500" required />
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="recordPaymentMode" class="form-label small fw-semibold">Payment Mode <span class="text-danger">*</span></label>
+                <select class="form-select" id="recordPaymentMode" required>
+                  <option value="UPI" selected>UPI (GPay / PhonePe / Paytm)</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Bank Transfer">Bank Transfer (NEFT/IMPS)</option>
+                  <option value="Cheque">Cheque</option>
+                  <option value="Card">Card</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="recordPaymentRef" class="form-label small fw-semibold">Transaction / UTR Ref</label>
+                <input type="text" class="form-control" id="recordPaymentRef" placeholder="e.g. 329182910392" maxlength="100" />
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label for="recordPaymentNotes" class="form-label small fw-semibold">Notes / Receipt Remarks</label>
+              <textarea class="form-control" id="recordPaymentNotes" rows="2" placeholder="Optional notes for resident"></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success d-flex align-items-center gap-2" id="recordPaymentSubmitBtn">
+              <span id="recordPaymentSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Record & Issue Receipt</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Receipt Modal -->
+  <div class="modal fade" id="receiptModal" tabindex="-1" aria-labelledby="receiptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header border-bottom py-2 bg-light">
+          <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-receipt me-1 text-primary"></i> Payment Receipt</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3" id="receiptContent">
+          <!-- Populated by PaymentsManager.renderReceipt -->
+        </div>
+        <div class="modal-footer bg-light py-2 justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-2" id="printReceiptBtn">
+            <i class="bi bi-printer"></i> Print / Save PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Dues Modal -->
+  <div class="modal fade" id="pendingDuesModal" tabindex="-1" aria-labelledby="pendingDuesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header bg-light">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-warning-subtle text-warning p-2">
+              <i class="bi bi-exclamation-circle-fill fs-5"></i>
+            </div>
+            <h5 class="modal-title fw-bold text-dark mb-0" id="pendingDuesModalLabel">Pending Rent Balances</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3" id="pendingDuesList">
+          <!-- Populated by PaymentsManager.openPendingDuesModal -->
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Payment Modal -->
+  <div class="modal fade" id="deletePaymentModal" tabindex="-1" aria-labelledby="deletePaymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-body text-center pt-4 px-4">
+          <div class="rounded-circle bg-danger-subtle text-danger mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+            <i class="bi bi-trash3-fill fs-3"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">Delete Payment Record</h5>
+          <p class="text-muted small mb-0">
+            Are you sure you want to delete this payment record? This will adjust the resident's monthly balance accordingly.
+          </p>
+        </div>
+        <div class="modal-footer bg-light justify-content-center gap-2 border-top-0">
+          <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger px-4 d-flex align-items-center gap-2" id="confirmDeletePaymentBtn">
+            <span id="deletePaymentSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+            <span>Yes, Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: Auth Verification & Session Inspector                   -->
+  <!-- ============================================================== -->
+  <div class="modal fade" id="authVerifyModal" tabindex="-1" aria-labelledby="authVerifyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-circle bg-success-subtle text-success p-2">
+              <i class="bi bi-shield-check fs-5"></i>
+            </div>
+            <h5 class="modal-title fw-bold text-dark" id="authVerifyModalLabel">Authentication & Session Details</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="table-responsive mb-3">
+            <table class="table table-bordered table-sm align-middle small mb-0">
+              <tbody>
+                <tr>
+                  <th class="bg-light" style="width: 35%">User ID</th>
+                  <td id="infoUserId">-</td>
+                </tr>
+                <tr>
+                  <th class="bg-light">Username</th>
+                  <td id="infoUsername">-</td>
+                </tr>
+                <tr>
+                  <th class="bg-light">Email Address</th>
+                  <td id="infoEmail">-</td>
+                </tr>
+                <tr>
+                  <th class="bg-light">Account Status</th>
+                  <td id="infoStatus">-</td>
+                </tr>
+                <tr>
+                  <th class="bg-light">Token Status</th>
+                  <td>
+                    <code class="small text-break" id="infoTokenPreview">-</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline-primary btn-sm" id="testApiBtn">
+              <i class="bi bi-arrow-repeat me-1"></i> Verify <code>/api/auth/me</code>
+            </button>
+            <button class="btn btn-outline-warning btn-sm" id="testCorruptTokenBtn">
+              <i class="bi bi-shield-slash me-1"></i> Test 401 Auto-Redirect
+            </button>
+          </div>
+          <div id="testResultBox" class="alert alert-info mt-3 d-none small"></div>
+        </div>
+
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: Change Password                                         -->
+  <!-- ============================================================== -->
+  <div class="modal fade" id="changePasswordModal" tabindex="-1" aria-labelledby="changePasswordModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="changePasswordForm" autocomplete="off">
+          <div class="modal-header">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-shield-lock-fill fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="changePasswordModalLabel">Change Password</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="changePasswordAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="currentPasswordInput" class="form-label small fw-semibold">Current Password <span class="text-danger">*</span></label>
+              <input
+                type="password"
+                class="form-control"
+                id="currentPasswordInput"
+                placeholder="Enter current password"
+                required
+              />
+            </div>
+
+            <div class="mb-3">
+              <label for="newPasswordInput" class="form-label small fw-semibold">New Password <span class="text-danger">*</span></label>
+              <input
+                type="password"
+                class="form-control"
+                id="newPasswordInput"
+                placeholder="At least 6 characters"
+                minlength="6"
+                maxlength="100"
+                required
+              />
+            </div>
+
+            <div class="mb-2">
+              <label for="confirmPasswordInput" class="form-label small fw-semibold">Confirm New Password <span class="text-danger">*</span></label>
+              <input
+                type="password"
+                class="form-control"
+                id="confirmPasswordInput"
+                placeholder="Re-enter new password"
+                minlength="6"
+                maxlength="100"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="changePasswordSubmitBtn">
+              <span id="changePasswordSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Update Password</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container-fixed"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/pgs.js"></script>
+  <script src="js/customers.js"></script>
+  <script src="js/payments.js"></script>
+  <script src="js/reports.js"></script>
+  
+  <script>
+    // Enforce authentication gate
+    Auth.requireAuth();
+
+    async function loadUserProfile() {
+      const user = await Auth.refreshUserProfile();
+      const token = Auth.getToken();
+
+      if (user) {
+        document.getElementById("usernameDisplay").textContent = user.username;
+        document.getElementById("infoUserId").textContent = user.id;
+        document.getElementById("infoUsername").textContent = user.username;
+        document.getElementById("infoEmail").textContent = user.email;
+        document.getElementById("infoStatus").innerHTML = user.is_active
+          ? '<span class="badge bg-success">Active</span>'
+          : '<span class="badge bg-danger">Inactive</span>';
+        document.getElementById("infoTokenPreview").textContent = token
+          ? `${token.substring(0, 24)}... (Valid)`
+          : "None";
+      }
+    }
+
+    // Initialize user profile
+    loadUserProfile();
+
+    // Logout action
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await Auth.logout();
+    });
+
+    // Test API Call in modal
+    document.getElementById("testApiBtn").addEventListener("click", async () => {
+      const box = document.getElementById("testResultBox");
+      try {
+        const user = await apiFetch("/auth/me");
+        box.className = "alert alert-success mt-3 small";
+        box.textContent = `API OK: Authenticated as ${user.username} (${user.email})`;
+        box.classList.remove("d-none");
+      } catch (e) {
+        box.className = "alert alert-danger mt-3 small";
+        box.textContent = `API Error: ${e.message}`;
+        box.classList.remove("d-none");
+      }
+    });
+
+    // Test 401 redirect in modal
+    document.getElementById("testCorruptTokenBtn").addEventListener("click", async () => {
+      localStorage.setItem(CONFIG.TOKEN_KEY, "invalid-corrupted-token");
+      try {
+        await apiFetch("/auth/me");
+      } catch (e) {
+        // Handled by apiFetch redirect
+      }
+    });
+  </script>
+</body>
+</html>
