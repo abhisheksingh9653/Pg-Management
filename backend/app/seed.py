@@ -10,6 +10,7 @@ from app.models.pg import PG
 from app.models.room import Room
 from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
+from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -46,18 +47,110 @@ def seed_admin_user(db: Session) -> User:
     return admin_user
 
 
+def seed_mess_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed comprehensive 7-day weekly menu, today's meal attendance roster, and sample meal leaves."""
+    existing_menus = db.query(MessMenu).filter(MessMenu.user_id == admin_user.id).count()
+    if existing_menus == 0:
+        print(f"[SEED] Creating 7-day weekly mess menu schedule for {pg.name}...")
+        menu_items = [
+            # Monday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Monday", meal_type="Breakfast", title="Idli Vada & Sambar", items_description="Steamed idlis, crispy medu vada, coconut chutney, sambar, filter coffee/tea", dietary_type="Veg", timings="07:30 AM - 09:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Monday", meal_type="Lunch", title="North Indian Thali", items_description="Paneer butter masala, yellow dal tadka, jeera rice, phulkas, cucumber salad, curd", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Monday", meal_type="Dinner", title="Aloo Gobhi & Roti", items_description="Aloo gobhi adraki, dal fry, steamed basmati rice, rotis, gulab jamun", dietary_type="Veg", timings="07:30 PM - 09:45 PM"),
+            # Tuesday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Tuesday", meal_type="Breakfast", title="Poha & Boiled Eggs", items_description="Indori poha with sev, roasted peanuts, boiled eggs / fresh banana, masala chai", dietary_type="Egg", timings="07:30 AM - 09:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Tuesday", meal_type="Lunch", title="Rajma Chawal Special", items_description="Punjabi rajma masala, fragrant basmati rice, boondi raita, green salad, roasted papad", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Tuesday", meal_type="Dinner", title="Mix Veg Curry & Rice", items_description="Seasonal mix veg in creamy gravy, dal makhani, chapati, steamed rice", dietary_type="Veg", timings="07:30 PM - 09:45 PM"),
+            # Wednesday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Wednesday", meal_type="Breakfast", title="Masala Dosa Feast", items_description="Crispy butter masala dosa, potato masala, tomato chutney, filter coffee", dietary_type="Veg", timings="07:30 AM - 09:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Wednesday", meal_type="Lunch", title="Chole Bhature & Rice", items_description="Amritsari chole, fluffy bhature or steamed rice, pickled onions, lassi", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Wednesday", meal_type="Dinner", title="Egg Curry / Paneer Bhurji", items_description="Home-style spicy egg curry or paneer bhurji, tawa rotis, steamed rice", dietary_type="Egg", timings="07:30 PM - 09:45 PM"),
+            # Thursday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Thursday", meal_type="Breakfast", title="Aloo Paratha & Curd", items_description="Stuffed spiced aloo parathas, fresh homemade butter, curd, pickle, tea", dietary_type="Veg", timings="07:30 AM - 09:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Thursday", meal_type="Lunch", title="Kadhi Pakora & Jeera Rice", items_description="Tangy punjabi kadhi with onion pakoras, jeera rice, papad, salad", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Thursday", meal_type="Dinner", title="Soya Chaap Masala & Phulkas", items_description="Tawa soya chaap gravy, dal tadka, phulkas, steamed rice, kheer", dietary_type="Veg", timings="07:30 PM - 09:45 PM"),
+            # Friday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Friday", meal_type="Breakfast", title="Uttapam & Medu Vada", items_description="Onion tomato uttapam, medu vada, sambar, ginger & coconut chutney", dietary_type="Veg", timings="07:30 AM - 09:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Friday", meal_type="Lunch", title="South Indian Full Meals", items_description="Sambar, rasam, kootu, poriyal, curd, appalam, steamed rice, payasam", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Friday", meal_type="Dinner", title="Veg Fried Rice & Manchurian", items_description="Indo-Chinese veg fried rice, hakka noodles, vegetable manchurian gravy", dietary_type="Veg", is_special=True, timings="07:30 PM - 10:00 PM"),
+            # Saturday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Saturday", meal_type="Breakfast", title="Poori Bhaji & Sooji Halwa", items_description="Hot pooris, spicy aloo bhaji, sooji halwa, filter coffee", dietary_type="Veg", is_special=True, timings="08:00 AM - 10:00 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Saturday", meal_type="Lunch", title="Dal Makhani & Naan", items_description="Slow-cooked dal makhani, paneer tikka masala, butter naan, jeera rice", dietary_type="Veg", timings="12:30 PM - 02:30 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Saturday", meal_type="Dinner", title="Khichdi & Gujarati Kadhi", items_description="Moong dal khichdi, gujarati sweet-sour kadhi, aloo chokha, papad, achaar", dietary_type="Veg", timings="07:30 PM - 09:30 PM"),
+            # Sunday
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Sunday", meal_type="Breakfast", title="Chole Kulche & Sweet Lassi", items_description="Delhi style chole, toasted kulchas, mint chutney, sweet punjabi lassi", dietary_type="Veg", is_special=True, timings="08:30 AM - 10:30 AM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Sunday", meal_type="Lunch", title="Sunday Dum Biryani Feast", items_description="Hyderabadi chicken biryani / paneer dum biryani, mirchi ka salan, onion raita", dietary_type="Non-Veg", is_special=True, timings="12:30 PM - 03:00 PM"),
+            MessMenu(user_id=admin_user.id, pg_id=pg.id, day_of_week="Sunday", meal_type="Dinner", title="Pav Bhaji & Tawa Pulao", items_description="Mumbai special butter pav bhaji, tawa pulao, roasted papad, vanilla ice cream", dietary_type="Veg", is_special=True, timings="07:30 PM - 10:00 PM"),
+        ]
+        db.add_all(menu_items)
+        db.commit()
+
+    existing_leaves = db.query(MealLeave).filter(MealLeave.user_id == admin_user.id).count()
+    if existing_leaves == 0 and len(customers) >= 3:
+        today = date.today()
+        print("[SEED] Creating sample meal leaves and attendance...")
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+        leave1 = MealLeave(
+            user_id=admin_user.id,
+            pg_id=pg.id,
+            customer_id=c3.id,
+            start_date=today - timedelta(days=1),
+            end_date=today + timedelta(days=3),
+            meals_affected="All",
+            total_days=5,
+            reason="Family wedding in hometown",
+            status="Approved",
+            rebate_eligible=True,
+            rebate_amount_per_day=100.0,
+            total_rebate_amount=500.0,
+            is_rebate_credited=False,
+            admin_notes="Approved by Caretaker. ₹500 rebate credited to next billing cycle.",
+        )
+        leave2 = MealLeave(
+            user_id=admin_user.id,
+            pg_id=pg.id,
+            customer_id=c1.id,
+            start_date=today + timedelta(days=5),
+            end_date=today + timedelta(days=8),
+            meals_affected="All",
+            total_days=4,
+            reason="Diwali festival vacation",
+            status="Pending",
+            rebate_eligible=True,
+            rebate_amount_per_day=100.0,
+            total_rebate_amount=400.0,
+            is_rebate_credited=False,
+            admin_notes=None,
+        )
+        db.add_all([leave1, leave2])
+        db.commit()
+
+        # Attendances for today
+        attendances = [
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c1.id, date=today, meal_type="Breakfast", status="Attended", marked_by="Caretaker"),
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c1.id, date=today, meal_type="Lunch", status="Attended", marked_by="Caretaker"),
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c2.id, date=today, meal_type="Breakfast", status="Attended", marked_by="Caretaker"),
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c2.id, date=today, meal_type="Lunch", status="Skipped", marked_by="Resident", notes="Office team lunch"),
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c3.id, date=today, meal_type="Breakfast", status="Leave", marked_by="System", notes="On approved meal leave"),
+            MealAttendance(user_id=admin_user.id, pg_id=pg.id, customer_id=c3.id, date=today, meal_type="Lunch", status="Leave", marked_by="System", notes="On approved meal leave"),
+        ]
+        db.add_all(attendances)
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
     if existing_pgs > 0:
-        existing_comms = db.query(CommunicationLog).filter(CommunicationLog.user_id == admin_user.id).count()
-        if existing_comms == 0:
-            customers = (
-                db.query(Customer)
-                .join(PG, Customer.pg_id == PG.id)
-                .filter(PG.owner_id == admin_user.id)
-                .all()
-            )
+        customers = (
+            db.query(Customer)
+            .join(PG, Customer.pg_id == PG.id)
+            .filter(PG.owner_id == admin_user.id)
+            .all()
+        )
+        pg1 = db.query(PG).filter(PG.owner_id == admin_user.id).first()
+        if pg1 and customers:
+            seed_mess_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -641,7 +734,10 @@ def seed_sample_data(db: Session, admin_user: User):
         db.add_all(sample_settlements)
         db.commit()
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, and settlements seeded successfully!")
+        # Seed realistic Mess & Meal Attendance, Weekly Menu, and Meal Leaves
+        seed_mess_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, and mess data seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

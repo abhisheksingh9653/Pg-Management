@@ -8,6 +8,21 @@ from app.models.expense import Expense
 from app.models.room import Room
 from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
+from app.models.mess import MessMenu, MealAttendance, MealLeave
 
-__all__ = ["User", "PG", "Customer", "Payment", "Complaint", "Notice", "Expense", "Room", "CommunicationLog", "Settlement"]
+__all__ = [
+    "User",
+    "PG",
+    "Customer",
+    "Payment",
+    "Complaint",
+    "Notice",
+    "Expense",
+    "Room",
+    "CommunicationLog",
+    "Settlement",
+    "MessMenu",
+    "MealAttendance",
+    "MealLeave",
+]
 

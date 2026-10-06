@@ -235,6 +235,22 @@
             <span class="badge bg-danger rounded-pill ms-1 d-none" id="settlementsNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-mess-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-mess"
+            type="button"
+            role="tab"
+            aria-controls="nav-mess"
+            aria-selected="false"
+          >
+            <i class="bi bi-egg-fried fs-6 text-warning"></i>
+            <span>Mess & Meals</span>
+            <span class="badge bg-primary rounded-pill ms-1 d-none" id="messLeavesNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -2080,6 +2096,251 @@
               <button class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="SettlementsManager.openCreateModal()">
                 <i class="bi bi-plus-circle me-1"></i>New Clearance
               </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 10: Daily Mess & Meal Attendance, Weekly Menu, and Rebate Desk -->
+      <div
+        class="tab-pane fade"
+        id="nav-mess"
+        role="tabpanel"
+        aria-labelledby="nav-mess-tab"
+      >
+        <!-- Top Metrics Ribbon -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Breakfast</span>
+                <div class="bg-warning-subtle text-warning-emphasis p-2 rounded-3">
+                  <i class="bi bi-cup-hot-fill fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-dark" id="messStatBreakfast">0 / 0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Morning diners present</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Lunch</span>
+                <div class="bg-success-subtle text-success p-2 rounded-3">
+                  <i class="bi bi-sun-fill fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-dark" id="messStatLunch">0 / 0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Afternoon diners present</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Dinner</span>
+                <div class="bg-primary-subtle text-primary p-2 rounded-3">
+                  <i class="bi bi-moon-stars-fill fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-dark" id="messStatDinner">0 / 0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Evening diners present</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Active Leaves Today</span>
+                <div class="bg-info-subtle text-info p-2 rounded-3">
+                  <i class="bi bi-airplane-fill fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-info" id="messStatLeaves">0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Residents away on leave</span>
+            </div>
+          </div>
+          <div class="col-12 col-md-8 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Est. Rebate Credits</span>
+                <div class="p-2 rounded-3" style="background-color: #f3e8ff; color: #7e22ce;">
+                  <i class="bi bi-cash-coin fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0" style="color: #7e22ce;" id="messStatRebates">₹0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Meal opt-out savings ledger</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Bar & Action Header -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
+          <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <h5 class="fw-bold text-dark mb-1">
+                <i class="bi bi-egg-fried text-warning me-2"></i>Daily Mess & Meal Attendance Tracker
+              </h5>
+              <p class="text-muted small mb-0">
+                Track daily headcount, manage 7-day food menu, review resident leaves & print kitchen prep sheets
+              </p>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <button class="btn btn-outline-dark btn-sm rounded-pill px-3" onclick="MessManager.openKitchenSheet()">
+                <i class="bi bi-printer me-1"></i>Kitchen Prep Sheet
+              </button>
+              <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="MessManager.openAddLeaveModal()">
+                <i class="bi bi-calendar-plus me-1"></i>Record Leave
+              </button>
+              <button class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-semibold" onclick="MessManager.openAddMenuModal()">
+                <i class="bi bi-plus-circle me-1"></i>Add Menu Item
+              </button>
+            </div>
+          </div>
+
+          <div class="card-body p-3">
+            <!-- Filter Controls -->
+            <div class="row g-2 align-items-center mb-3">
+              <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted"><i class="bi bi-buildings"></i></span>
+                  <select class="form-select" id="messPgFilter">
+                    <option value="">All Managed PGs</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar-event"></i></span>
+                  <input type="date" class="form-control" id="messDateFilter" />
+                  <button class="btn btn-outline-secondary" type="button" id="messDateTodayBtn">Today</button>
+                </div>
+              </div>
+              <div class="col-12 col-md-4 text-md-end">
+                <div class="btn-group btn-group-sm" role="group">
+                  <button type="button" class="btn btn-outline-secondary mess-meal-filter-btn active" data-meal="All">All Meals</button>
+                  <button type="button" class="btn btn-outline-secondary mess-meal-filter-btn" data-meal="Breakfast">Breakfast</button>
+                  <button type="button" class="btn btn-outline-secondary mess-meal-filter-btn" data-meal="Lunch">Lunch</button>
+                  <button type="button" class="btn btn-outline-secondary mess-meal-filter-btn" data-meal="Dinner">Dinner</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-Tabs for Section Navigation (Attendance Roster vs Weekly Menu vs Leave Desk) -->
+            <ul class="nav nav-tabs mb-3" id="messInnerTabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold small" id="messRosterTab" data-bs-toggle="tab" data-bs-target="#messRosterPane" type="button" role="tab">
+                  <i class="bi bi-check2-square me-1 text-success"></i>Daily Headcount Roster
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold small" id="messWeeklyMenuTab" data-bs-toggle="tab" data-bs-target="#messWeeklyMenuPane" type="button" role="tab">
+                  <i class="bi bi-journal-text me-1 text-primary"></i>7-Day Weekly Menu Planner
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold small" id="messLeavesDeskTab" data-bs-toggle="tab" data-bs-target="#messLeavesDeskPane" type="button" role="tab">
+                  <i class="bi bi-airplane me-1 text-info"></i>Meal Leaves & Rebates Desk
+                </button>
+              </li>
+            </ul>
+
+            <div class="tab-content" id="messInnerTabContent">
+              <!-- SUBTAB 1: Headcount Roster -->
+              <div class="tab-pane fade show active" id="messRosterPane" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 px-1">
+                  <span class="small text-muted"><i class="bi bi-info-circle me-1"></i>Click Present or Skip button to update individual meal punches.</span>
+                  <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-success btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="MessManager.markAllAttendedForMeal('Breakfast')">All Present (Breakfast)</button>
+                    <button class="btn btn-outline-success btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="MessManager.markAllAttendedForMeal('Lunch')">All Present (Lunch)</button>
+                    <button class="btn btn-outline-success btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="MessManager.markAllAttendedForMeal('Dinner')">All Present (Dinner)</button>
+                  </div>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                      <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                        <th class="text-center" style="width: 40px;">#</th>
+                        <th>Resident</th>
+                        <th>Room / Bed</th>
+                        <th>Property</th>
+                        <th>Breakfast</th>
+                        <th>Lunch</th>
+                        <th>Dinner</th>
+                      </tr>
+                    </thead>
+                    <tbody id="messAttendanceTableBody">
+                      <!-- Populated by mess.js -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div id="messAttendanceLoading" class="text-center py-5 d-none">
+                  <div class="spinner-border text-warning" role="status"></div>
+                  <p class="text-muted small mt-2">Loading attendance roster...</p>
+                </div>
+
+                <div id="messAttendanceEmpty" class="text-center py-5 d-none">
+                  <div class="text-muted mb-2"><i class="bi bi-people fs-1 opacity-50"></i></div>
+                  <h6 class="fw-semibold text-secondary">No Active Residents Found</h6>
+                  <p class="text-muted small">Residents registered in this PG will appear here automatically.</p>
+                </div>
+              </div>
+
+              <!-- SUBTAB 2: Weekly Menu Planner -->
+              <div class="tab-pane fade" id="messWeeklyMenuPane" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn active" data-day="Monday">Monday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Tuesday">Tuesday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Wednesday">Wednesday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Thursday">Thursday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Friday">Friday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Saturday">Saturday</button>
+                    <button type="button" class="btn btn-outline-primary mess-day-tab-btn" data-day="Sunday">Sunday</button>
+                  </div>
+                  <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="MessManager.openAddMenuModal(MessManager.currentMenuDay)">
+                    <i class="bi bi-plus-circle me-1"></i>Add Item to This Day
+                  </button>
+                </div>
+
+                <div class="row g-3" id="messDayMenuCards">
+                  <!-- Populated dynamically by mess.js -->
+                </div>
+              </div>
+
+              <!-- SUBTAB 3: Meal Leaves & Rebates Desk -->
+              <div class="tab-pane fade" id="messLeavesDeskPane" role="tabpanel">
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                      <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                        <th class="text-center" style="width: 40px;">#</th>
+                        <th>Resident</th>
+                        <th>Leave Dates</th>
+                        <th>Meals Affected</th>
+                        <th>Reason</th>
+                        <th>Rebate Amount</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="messLeavesTableBody">
+                      <!-- Populated by mess.js -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div id="messLeavesLoading" class="text-center py-5 d-none">
+                  <div class="spinner-border text-info" role="status"></div>
+                  <p class="text-muted small mt-2">Loading leave applications...</p>
+                </div>
+
+                <div id="messLeavesEmpty" class="text-center py-5 d-none">
+                  <div class="text-muted mb-2"><i class="bi bi-airplane fs-1 opacity-50"></i></div>
+                  <h6 class="fw-semibold text-secondary">No Meal Leaves Recorded</h6>
+                  <p class="text-muted small">Residents can apply for leaves through their portal, or admin can record one directly.</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -5232,6 +5493,240 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODALS: Mess & Meal Tracker Modals                             -->
+  <!-- ============================================================== -->
+
+  <!-- 1. Add / Edit Menu Item Modal -->
+  <div class="modal fade" id="addMenuModal" tabindex="-1" aria-labelledby="addMenuModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="addMenuForm" autocomplete="off">
+          <div class="modal-header bg-warning-subtle text-dark border-bottom">
+            <h6 class="modal-title fw-bold" id="addMenuModalLabel">
+              <i class="bi bi-egg-fried me-2 text-warning-emphasis"></i>Add Weekly Menu Item
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="addMenuPg" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="addMenuPg" required></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addMenuDay" class="form-label small fw-semibold">Day of Week <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="addMenuDay" required>
+                  <option value="Monday">Monday</option>
+                  <option value="Tuesday">Tuesday</option>
+                  <option value="Wednesday">Wednesday</option>
+                  <option value="Thursday">Thursday</option>
+                  <option value="Friday">Friday</option>
+                  <option value="Saturday">Saturday</option>
+                  <option value="Sunday">Sunday</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addMenuMealType" class="form-label small fw-semibold">Meal Slot <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="addMenuMealType" required>
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch">Lunch</option>
+                  <option value="Snacks">Snacks / Tea</option>
+                  <option value="Dinner">Dinner</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addMenuDietary" class="form-label small fw-semibold">Dietary Type</label>
+                <select class="form-select form-select-sm" id="addMenuDietary">
+                  <option value="Veg">Pure Vegetarian</option>
+                  <option value="Non-Veg">Non-Vegetarian</option>
+                  <option value="Egg">Eggetarian</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="addMenuTitle" class="form-label small fw-semibold">Recipe / Menu Title <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="addMenuTitle" placeholder="e.g. Masala Dosa & Sambar" required maxlength="100" />
+              </div>
+              <div class="col-12">
+                <label for="addMenuItems" class="form-label small fw-semibold">Meal Items & Sides</label>
+                <textarea class="form-control form-control-sm" id="addMenuItems" rows="2" placeholder="e.g. Masala Dosa, Coconut Chutney, Tomato Chutney, Sambar, Filter Coffee"></textarea>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addMenuTimings" class="form-label small fw-semibold">Serving Timings</label>
+                <input type="text" class="form-control form-control-sm" id="addMenuTimings" placeholder="e.g. 07:30 AM - 09:30 AM" />
+              </div>
+              <div class="col-12 col-md-6 d-flex align-items-end">
+                <div class="form-check pb-2">
+                  <input class="form-check-input" type="checkbox" id="addMenuSpecial" />
+                  <label class="form-check-label small fw-semibold text-dark" for="addMenuSpecial">
+                    Special Feast / Festival Meal
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-warning text-dark btn-sm fw-semibold px-4" id="addMenuSubmitBtn">Save Menu Item</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Daily Kitchen Preparation Sheet Modal -->
+  <div class="modal fade" id="kitchenSheetModal" tabindex="-1" aria-labelledby="kitchenSheetModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-dark text-white">
+          <h6 class="modal-title fw-bold" id="kitchenSheetModalLabel">
+            <i class="bi bi-fire text-danger me-2"></i>Daily Kitchen Preparation Sheet
+          </h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div id="kitchenSheetLoading" class="text-center py-5 d-none">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-muted small mt-2">Compiling headcounts and prep details...</p>
+          </div>
+          <div id="kitchenSheetContent">
+            <!-- Rendered by mess.js -->
+          </div>
+        </div>
+        <div class="modal-footer bg-light justify-content-between d-print-none">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print Kitchen Sheet
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Edit / Review Leave Application Modal -->
+  <div class="modal fade" id="editLeaveModal" tabindex="-1" aria-labelledby="editLeaveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="editLeaveForm">
+          <input type="hidden" id="editLeaveId" />
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title fw-bold" id="editLeaveModalLabel">
+              <i class="bi bi-airplane-fill me-2"></i>Review Resident Meal Leave
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="bg-light p-3 rounded-3 mb-3 border">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Resident:</span>
+                <span class="small fw-bold text-dark" id="editLeaveTenantName">-</span>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Dates & Duration:</span>
+                <span class="small fw-semibold text-primary" id="editLeaveDates">-</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="small text-muted">Reason:</span>
+                <span class="small text-dark text-end" id="editLeaveReason" style="max-width: 250px;">-</span>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="editLeaveStatus" class="form-label small fw-semibold">Approval Status <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="editLeaveStatus" required>
+                  <option value="Approved">Approved</option>
+                  <option value="Pending">Pending Review</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="editLeaveRate" class="form-label small fw-semibold">Rebate Rate / Day (₹)</label>
+                <input type="number" class="form-control form-control-sm" id="editLeaveRate" value="100" min="0" step="10" />
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="editLeaveRebateEligible" checked />
+                  <label class="form-check-label small fw-semibold text-dark" for="editLeaveRebateEligible">
+                    Eligible for Mess Rebate (Rule: &ge; 3 consecutive days)
+                  </label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label for="editLeaveNotes" class="form-label small fw-semibold">Admin / Caretaker Remarks</label>
+                <textarea class="form-control form-control-sm" id="editLeaveNotes" rows="2" placeholder="e.g. Leave verified, key deposited with warden"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="editLeaveSubmitBtn">Save Decision</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Add Leave on Behalf of Resident Modal -->
+  <div class="modal fade" id="addLeaveModal" tabindex="-1" aria-labelledby="addLeaveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="addLeaveForm">
+          <div class="modal-header bg-info text-white">
+            <h6 class="modal-title fw-bold" id="addLeaveModalLabel">
+              <i class="bi bi-calendar-plus me-2"></i>Record Resident Meal Leave
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="addLeavePg" class="form-label small fw-semibold">Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="addLeavePg" required onchange="MessManager.handleLeavePgChange()"></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addLeaveResident" class="form-label small fw-semibold">Resident <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="addLeaveResident" required>
+                  <option value="">Select a property first...</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addLeaveStart" class="form-label small fw-semibold">Start Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="addLeaveStart" required />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addLeaveEnd" class="form-label small fw-semibold">End Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="addLeaveEnd" required />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addLeaveMeals" class="form-label small fw-semibold">Meals Affected</label>
+                <select class="form-select form-select-sm" id="addLeaveMeals">
+                  <option value="All">All Meals (Breakfast, Lunch, Dinner)</option>
+                  <option value="Lunch & Dinner">Lunch & Dinner</option>
+                  <option value="Dinner Only">Dinner Only</option>
+                  <option value="Breakfast Only">Breakfast Only</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="addLeaveRate" class="form-label small fw-semibold">Rebate Rate / Day (₹)</label>
+                <input type="number" class="form-control form-control-sm" id="addLeaveRate" value="100" min="0" step="10" />
+              </div>
+              <div class="col-12">
+                <label for="addLeaveReason" class="form-label small fw-semibold">Reason for Leave</label>
+                <input type="text" class="form-control form-control-sm" id="addLeaveReason" placeholder="e.g. Festival vacation, internship out of town" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-info text-white btn-sm px-4 fw-semibold" id="addLeaveSubmitBtn">Save Leave Application</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -5250,6 +5745,7 @@
   <script src="js/rooms.js"></script>
   <script src="js/communications.js"></script>
   <script src="js/settlements.js"></script>
+  <script src="js/mess.js"></script>
   
   <script>
     // Enforce authentication gate

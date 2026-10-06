@@ -68,6 +68,7 @@ def main():
         "js/rooms.js",
         "js/communications.js",
         "js/settlements.js",
+        "js/mess.js",
     ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
@@ -603,16 +604,159 @@ def main():
     assert status == 200, f"Delete settlement failed: {del_settle}"
     print(f"  [PASS] Cleaned up Test Settlement Record #{settle_id} successfully")
 
+    # 16. Daily Mess & Meal Attendance, Weekly Menu, and Meal Leaves
+    print("\n[STEP 16] Verifying Daily Mess & Meal Attendance Tracker, Weekly Menu Planner & Resident Meal Leave Desk...")
+    today_str = str(date.today())
+    target_pg_id = next((p.get("id") for p in pgs if (p.get("customer_count") or 0) > 0), pgs[0].get("id"))
+
+    # A. Fetch Mess Stats
+    status, mess_stats = request(f"{BACKEND_BASE}/mess/stats?pg_id={target_pg_id}&date={today_str}", headers=auth_headers)
+    assert status == 200, f"Mess stats failed: {mess_stats}"
+    assert "breakfast_headcount" in mess_stats
+    print(f"  [PASS] Mess Daily Stats: Breakfast={mess_stats.get('breakfast_headcount')}, Lunch={mess_stats.get('lunch_headcount')}, Dinner={mess_stats.get('dinner_headcount')}, Active Leaves={mess_stats.get('active_leaves_today')}")
+
+    # B. Fetch 7-Day Weekly Menu Planner
+    status, weekly_menu = request(f"{BACKEND_BASE}/mess/menu?pg_id={target_pg_id}", headers=auth_headers)
+    assert status == 200, f"Weekly menu failed: {weekly_menu}"
+    days = weekly_menu.get("days", [])
+    assert len(days) == 7, f"Expected 7 days in weekly menu, got {len(days)}"
+    monday_meals = next((d.get("meals") for d in days if d.get("day") == "Monday"), [])
+    assert len(monday_meals) >= 1, "Expected at least 1 meal item on Monday"
+    print(f"  [PASS] 7-Day Weekly Menu Schedule Verified ({weekly_menu.get('total_items')} meal items scheduled)")
+
+    # C. Add a custom Menu Item (e.g. Wednesday Special Snacks)
+    status, new_menu_item = request(
+        f"{BACKEND_BASE}/mess/menu",
+        method="POST",
+        data={
+            "pg_id": target_pg_id,
+            "day_of_week": "Wednesday",
+            "meal_type": "Snacks",
+            "title": "Samosa & Ginger Tea",
+            "items_description": "Crispy aloo samosas, sweet tamarind chutney, hot adrak chai",
+            "dietary_type": "Veg",
+            "is_special": False,
+            "timings": "05:00 PM - 06:00 PM"
+        },
+        headers=auth_headers
+    )
+    assert status == 201, f"Create menu item failed: {new_menu_item}"
+    menu_item_id = new_menu_item.get("id")
+    print(f"  [PASS] Added New Menu Item #{menu_item_id}: '{new_menu_item.get('title')}' on {new_menu_item.get('day_of_week')}")
+
+    # D. Delete the test menu item
+    status, del_menu = request(f"{BACKEND_BASE}/mess/menu/{menu_item_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete menu item failed: {del_menu}"
+    print(f"  [PASS] Removed Test Menu Item #{menu_item_id} successfully")
+
+    # E. Caretaker Headcount Roster & Batch Punch
+    status, headcount = request(f"{BACKEND_BASE}/mess/headcount?pg_id={target_pg_id}&date={today_str}", headers=auth_headers)
+    assert status == 200, f"Headcount fetch failed: {headcount}"
+    residents_roster = headcount.get("residents", [])
+    assert len(residents_roster) >= 1, "Expected active residents in roster"
+    print(f"  [PASS] Headcount Attendance Roster: {len(residents_roster)} residents loaded for today")
+
+    # Punch attendance: Mark Aarav Present for Dinner
+    aarav_res = next((r for r in residents_roster if r.get("customer_name") == "Aarav Sharma"), residents_roster[0])
+    aarav_id = aarav_res.get("customer_id")
+    status, punch_res = request(
+        f"{BACKEND_BASE}/mess/attendance/mark",
+        method="POST",
+        data={
+            "pg_id": target_pg_id,
+            "date": today_str,
+            "meal_type": "Dinner",
+            "attendances": [
+                {"customer_id": aarav_id, "status": "Attended", "notes": "Caretaker manual punch"}
+            ]
+        },
+        headers=auth_headers
+    )
+    assert status == 200, f"Punch attendance failed: {punch_res}"
+    assert punch_res.get("updated_count") == 1
+    print(f"  [PASS] Caretaker Marked Dinner Attendance: Resident #{aarav_id} -> Present")
+
+    # F. Resident Portal: Check Mess Status and Toggle Meal Opt-Out
+    status, tenant_mess = request(f"{BACKEND_BASE}/tenant/mess/status", headers=tenant_headers)
+    assert status == 200, f"Tenant mess status failed: {tenant_mess}"
+    print(f"  [PASS] Resident Retrieved Today's Food Menu & Attendance: Day={tenant_mess.get('day_of_week')}, Meals={len(tenant_mess.get('meals_today', []))}")
+
+    # Resident opts out of Dinner tonight
+    status, opt_out_res = request(
+        f"{BACKEND_BASE}/tenant/mess/opt-out",
+        method="POST",
+        data={
+            "meal_type": "Dinner",
+            "status": "Skipped",
+            "date": today_str,
+            "notes": "Dining out with colleagues"
+        },
+        headers=tenant_headers
+    )
+    assert status == 200, f"Tenant opt-out failed: {opt_out_res}"
+    assert opt_out_res.get("status") == "Skipped"
+    print(f"  [PASS] Resident 1-Click Opt-Out: Successfully marked 'Dinner' as Skipped for tonight")
+
+    # G. Resident Applies for Multi-Day Meal Leave with Automated Rebate Calculation
+    leave_start = (date.today() + timedelta(days=10)).strftime("%Y-%m-%d")
+    leave_end = (date.today() + timedelta(days=14)).strftime("%Y-%m-%d")
+    status, tenant_leave = request(
+        f"{BACKEND_BASE}/tenant/mess/leave",
+        method="POST",
+        data={
+            "start_date": leave_start,
+            "end_date": leave_end,
+            "meals_affected": "All",
+            "reason": "Family function trip"
+        },
+        headers=tenant_headers
+    )
+    assert status == 201, f"Tenant leave request failed: {tenant_leave}"
+    t_leave_id = tenant_leave.get("id")
+    assert tenant_leave.get("total_days") == 5
+    assert tenant_leave.get("rebate_eligible") is True
+    assert tenant_leave.get("total_rebate_amount") == 500.0  # 5 days * 100
+    print(f"  [PASS] Resident Applied for Meal Leave #{t_leave_id}: 5 days ({leave_start} to {leave_end}), Auto-Calculated Rebate: Rs.{tenant_leave.get('total_rebate_amount')}")
+
+    # H. Admin Reviews, Approves & Updates Rebate Credit on Leave Application
+    status, approve_leave = request(
+        f"{BACKEND_BASE}/mess/leaves/{t_leave_id}",
+        method="PUT",
+        data={
+            "status": "Approved",
+            "rebate_eligible": True,
+            "rebate_amount_per_day": 100.0,
+            "is_rebate_credited": True,
+            "admin_notes": "Leave approved. Rs.500 credited towards next invoice."
+        },
+        headers=auth_headers
+    )
+    assert status == 200, f"Admin approve leave failed: {approve_leave}"
+    assert approve_leave.get("status") == "Approved"
+    assert approve_leave.get("is_rebate_credited") is True
+    print(f"  [PASS] Admin Approved Meal Leave #{t_leave_id}: Marked Rs.{approve_leave.get('total_rebate_amount')} Rebate Credited to Ledger")
+
+    # I. Generate Daily Kitchen Preparation Sheet for Mess Cook
+    status, kitchen_sheet = request(f"{BACKEND_BASE}/mess/kitchen-sheet?pg_id={target_pg_id}&date={today_str}", headers=auth_headers)
+    assert status == 200, f"Kitchen sheet failed: {kitchen_sheet}"
+    assert "meals" in kitchen_sheet
+    assert len(kitchen_sheet.get("meals")) >= 3
+    print(f"  [PASS] Kitchen Preparation Sheet Generated: PG='{kitchen_sheet.get('pg_name')}', Total Diners={kitchen_sheet.get('total_residents')}, Meals={len(kitchen_sheet.get('meals'))}")
+
     print("\n" + "=" * 70)
-    print("ALL 15 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 16 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":
     try:
         main()
     except AssertionError as ae:
+        import traceback
+        traceback.print_exc()
         print(f"\n[FAIL] Assertion Error: {ae}", file=sys.stderr)
         sys.exit(1)
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         print(f"\n[FAIL] Unexpected Error: {e}", file=sys.stderr)
         sys.exit(1)

@@ -300,6 +300,21 @@
           <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantClearanceBadge">Status</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-mess-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-mess"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-mess"
+          aria-selected="false"
+        >
+          <i class="bi bi-egg-fried fs-6 text-warning"></i>
+          <span>Daily Mess & Meals</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -683,6 +698,107 @@
         </div>
       </div>
 
+      <!-- ============================================================ -->
+      <!-- TAB 6: DAILY MESS & MEALS                                    -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-mess" role="tabpanel" aria-labelledby="nav-tenant-mess-tab">
+        <!-- Active Leave Notice Alert Banner (if applicable) -->
+        <div id="tenantActiveLeaveBanner" class="alert alert-info border-0 shadow-sm rounded-4 p-3 mb-4 d-none">
+          <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle bg-white text-info p-2 d-flex align-items-center justify-content-center shadow-sm" style="width: 44px; height: 44px;">
+              <i class="bi bi-airplane-fill fs-5"></i>
+            </div>
+            <div class="flex-grow-1">
+              <h6 class="fw-bold mb-1 text-dark" id="tenantActiveLeaveTitle">Active Meal Leave in Progress</h6>
+              <p class="small text-muted mb-0" id="tenantActiveLeaveDates">Your meals are currently paused. Automated mess rebate will be applied upon clearance.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+          <!-- Today's Meal Plan & Individual Punch Desk -->
+          <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-egg-fried text-warning fs-5"></i>
+                  <h6 class="fw-bold mb-0 text-dark">Today's Menu & Attendance Punch</h6>
+                </div>
+                <span class="badge bg-light text-secondary border fw-normal" id="tenantTodayDayBadge">Today</span>
+              </div>
+              <div class="card-body p-4">
+                <p class="text-muted small mb-3">
+                  Check out today's recipes and let the kitchen chef know in advance if you plan to skip any meal.
+                </p>
+
+                <!-- Meals Cards Container -->
+                <div class="row g-3" id="tenantTodayMealsList">
+                  <div class="col-12 text-center py-4 text-muted">
+                    <div class="spinner-border spinner-border-sm text-warning me-2"></div> Loading today's food menu...
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Meal Leave Application Quick Desk -->
+          <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-calendar2-range text-primary fs-5"></i>
+                  <h6 class="fw-bold mb-0 text-dark">Meal Leave & Rebate</h6>
+                </div>
+              </div>
+              <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="d-flex align-items-center gap-2 text-dark fw-bold small mb-1">
+                      <i class="bi bi-cash-stack text-success"></i> Mess Rebate Policy
+                    </div>
+                    <p class="text-muted small mb-0" style="font-size: 0.78rem;">
+                      Going home or on vacation? Apply for meal leave &ge; 3 consecutive days to receive a daily rebate credit of <strong>₹100/day</strong> on your next rent invoice!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary w-100 rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm mb-3"
+                    onclick="TenantPortal.openLeaveModal()"
+                  >
+                    <i class="bi bi-calendar-plus"></i>
+                    <span>Apply for Meal Leave</span>
+                  </button>
+                </div>
+
+                <!-- Summary of Recent Leaves -->
+                <div>
+                  <h6 class="fw-bold text-dark small mb-2">My Leave Requests</h6>
+                  <div id="tenantLeavesList" class="small">
+                    <span class="text-muted">Loading your requests...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7-Day Weekly Menu Accordion -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-journal-bookmark-fill text-success fs-5"></i>
+              <h6 class="fw-bold mb-0 text-dark">Weekly Meal Schedule (Monday &ndash; Sunday)</h6>
+            </div>
+            <span class="small text-muted">Fixed hostel mess schedule</span>
+          </div>
+          <div class="card-body p-4">
+            <div class="row g-3" id="tenantWeeklyMenuContainer">
+              <!-- Rendered dynamically by tenant.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </main>
 
@@ -935,6 +1051,70 @@
             <i class="bi bi-printer me-1"></i> Print / Save as PDF
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resident Meal Leave Application Modal -->
+  <div class="modal fade" id="tenantMealLeaveModal" tabindex="-1" aria-labelledby="tenantMealLeaveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="tenantMealLeaveForm">
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title fw-bold" id="tenantMealLeaveModalLabel">
+              <i class="bi bi-calendar-plus me-2"></i>Apply for Mess Leave & Rebate
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div id="tenantMealLeaveAlert" class="alert alert-danger small d-none mb-3"></div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="tenantLeaveStart" class="form-label small fw-semibold">Start Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="tenantLeaveStart" required onchange="TenantPortal.calculateRebateEstimate()" />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="tenantLeaveEnd" class="form-label small fw-semibold">End Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="tenantLeaveEnd" required onchange="TenantPortal.calculateRebateEstimate()" />
+              </div>
+              <div class="col-12">
+                <label for="tenantLeaveMeals" class="form-label small fw-semibold">Meals to Pause</label>
+                <select class="form-select form-select-sm" id="tenantLeaveMeals">
+                  <option value="All">All Meals (Breakfast, Lunch, Dinner)</option>
+                  <option value="Lunch & Dinner">Lunch & Dinner</option>
+                  <option value="Dinner Only">Dinner Only</option>
+                  <option value="Breakfast Only">Breakfast Only</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="tenantLeaveReason" class="form-label small fw-semibold">Reason for Absence</label>
+                <input type="text" class="form-control form-control-sm" id="tenantLeaveReason" placeholder="e.g. Vacation, wedding trip, festival at home" />
+              </div>
+            </div>
+
+            <!-- Estimated Rebate Preview Box -->
+            <div class="p-3 bg-light rounded-3 border mt-3" id="tenantRebateEstimateBox">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted">Estimated Duration:</span>
+                <span class="small fw-bold text-dark" id="tenantRebateDaysDisplay">0 Days</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">Estimated Mess Rebate:</span>
+                <span class="small fw-bold text-success" id="tenantRebateAmountDisplay">₹0</span>
+              </div>
+              <div class="small text-muted mt-1" style="font-size: 0.72rem;" id="tenantRebateNoteDisplay">
+                *Leaves of 3 or more consecutive days qualify for ₹100/day rebate.
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="tenantMealLeaveSubmitBtn">
+              Submit Leave Request
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

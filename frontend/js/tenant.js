@@ -20,6 +20,7 @@ const TenantPortal = {
     const pinModalEl = document.getElementById("tenantChangePinModal");
     const noticeModalEl = document.getElementById("tenantNoticeToVacateModal");
     const certModalEl = document.getElementById("tenantCertModal");
+    const mealLeaveModalEl = document.getElementById("tenantMealLeaveModal");
 
     if (upiModalEl && window.bootstrap) {
       this.modals.upi = new bootstrap.Modal(upiModalEl);
@@ -38,6 +39,9 @@ const TenantPortal = {
     }
     if (certModalEl && window.bootstrap) {
       this.modals.cert = new bootstrap.Modal(certModalEl);
+    }
+    if (mealLeaveModalEl && window.bootstrap) {
+      this.modals.mealLeave = new bootstrap.Modal(mealLeaveModalEl);
     }
 
     this.bindEvents();
@@ -73,6 +77,20 @@ const TenantPortal = {
     const noticeForm = document.getElementById("tenantNoticeForm");
     if (noticeForm) {
       noticeForm.addEventListener("submit", (e) => this.handleSubmitNotice(e));
+    }
+
+    // Meal Leave Application Form Submit
+    const mealLeaveForm = document.getElementById("tenantMealLeaveForm");
+    if (mealLeaveForm) {
+      mealLeaveForm.addEventListener("submit", (e) => this.handleLeaveSubmit(e));
+    }
+
+    // Daily Mess tab activation refresh
+    const messTabBtn = document.getElementById("nav-tenant-mess-tab");
+    if (messTabBtn) {
+      messTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadMessData();
+      });
     }
   },
 
@@ -225,6 +243,7 @@ const TenantPortal = {
       this.loadNotices(),
       this.loadComplaints(),
       this.loadSettlement(),
+      this.loadMessData(),
     ]);
   },
 
@@ -1027,6 +1046,319 @@ const TenantPortal = {
     } catch {
       return dateStr;
     }
+  },
+
+  // -------------------------------------------------------------
+  // DAILY MESS & MEALS
+  // -------------------------------------------------------------
+
+  async loadMessData() {
+    try {
+      const [statusData, menuData] = await Promise.all([
+        this.apiRequest("/tenant/mess/status"),
+        this.apiRequest("/tenant/mess/menu"),
+      ]);
+
+      this.renderMessStatus(statusData);
+      this.renderTenantWeeklyMenu(menuData);
+    } catch (err) {
+      console.error("[TenantPortal] Error loading mess data:", err);
+    }
+  },
+
+  renderMessStatus(statusData) {
+    if (!statusData) return;
+
+    // 1. Day Badge
+    const dayBadge = document.getElementById("tenantTodayDayBadge");
+    if (dayBadge) {
+      dayBadge.textContent = `${statusData.day_of_week}, ${this.formatDate(statusData.date)}`;
+    }
+
+    // 2. Active Leave Banner
+    const banner = document.getElementById("tenantActiveLeaveBanner");
+    const leaveDates = document.getElementById("tenantActiveLeaveDates");
+    if (banner) {
+      if (statusData.active_leave) {
+        const al = statusData.active_leave;
+        banner.classList.remove("d-none");
+        if (leaveDates) {
+          leaveDates.innerHTML = `You are on approved meal leave from <strong>${this.formatDate(al.start_date)}</strong> to <strong>${this.formatDate(al.end_date)}</strong> (${al.total_days} days). Auto-rebate of <strong>₹${al.total_rebate_amount}</strong> will be credited on your billing ledger.`;
+        }
+      } else {
+        banner.classList.add("d-none");
+      }
+    }
+
+    // 3. Today's Meals Cards
+    const mealsContainer = document.getElementById("tenantTodayMealsList");
+    if (mealsContainer) {
+      const meals = statusData.meals_today || [];
+      if (meals.length === 0) {
+        mealsContainer.innerHTML = `
+          <div class="col-12 text-center py-4 text-muted">
+            <i class="bi bi-journal-x fs-2 opacity-50 d-block mb-2"></i>
+            No meal schedule configured for today (${statusData.day_of_week}).
+          </div>
+        `;
+      } else {
+        mealsContainer.innerHTML = meals.map((m) => {
+          const attendanceStatus = statusData.attendance[m.meal_type] || "Attended";
+          const isSkipped = attendanceStatus === "Skipped";
+          const isOnLeave = statusData.active_leave !== null;
+
+          const dietaryBadge = m.dietary_type === "Non-Veg"
+            ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-circle-fill fs-8 me-1 text-danger"></i>Non-Veg</span>`
+            : m.dietary_type === "Egg"
+            ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-egg-fill me-1"></i>Egg</span>`
+            : `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-record-circle me-1"></i>Pure Veg</span>`;
+
+          const specialBadge = m.is_special
+            ? `<span class="badge bg-primary rounded-pill ms-1"><i class="bi bi-stars me-1"></i>Special Feast</span>`
+            : "";
+
+          let statusDisplay = "";
+          let actionBtn = "";
+
+          if (isOnLeave) {
+            statusDisplay = `<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-airplane-fill me-1"></i>On Leave</span>`;
+            actionBtn = `<span class="text-muted small">Paused during leave</span>`;
+          } else if (isSkipped) {
+            statusDisplay = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-x-circle me-1"></i>Skipping</span>`;
+            actionBtn = `
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-success rounded-pill px-3 py-1"
+                onclick="TenantPortal.toggleMealOptOut('${m.meal_type}', 'Attended')"
+              >
+                <i class="bi bi-check-lg me-1"></i>I will Attend
+              </button>
+            `;
+          } else {
+            statusDisplay = `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle me-1"></i>Dining</span>`;
+            actionBtn = `
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 py-1"
+                onclick="TenantPortal.toggleMealOptOut('${m.meal_type}', 'Skipped')"
+              >
+                <i class="bi bi-x-circle me-1"></i>Skip This Meal
+              </button>
+            `;
+          }
+
+          return `
+            <div class="col-md-6">
+              <div class="card border rounded-4 p-3 h-100 ${isSkipped ? 'bg-light opacity-75' : 'bg-white shadow-sm'}">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-dark fw-bold">${this.escapeHtml(m.meal_type)}</span>
+                    ${specialBadge}
+                  </div>
+                  <div>${dietaryBadge}</div>
+                </div>
+                <h6 class="fw-bold text-dark mb-1">${this.escapeHtml(m.title)}</h6>
+                <p class="text-muted small mb-3" style="min-height: 40px;">${this.escapeHtml(m.items_description || "Standard wholesome prep")}</p>
+                <div class="d-flex align-items-center justify-content-between pt-2 border-top">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted"><i class="bi bi-clock me-1"></i>${this.escapeHtml(m.timings || "Slot")}</span>
+                    ${statusDisplay}
+                  </div>
+                  <div>${actionBtn}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    // 4. Leave Requests Summary
+    const leavesList = document.getElementById("tenantLeavesList");
+    if (leavesList) {
+      const leaves = statusData.pending_leaves || [];
+      if (statusData.active_leave) {
+        leaves.unshift(statusData.active_leave);
+      }
+      if (leaves.length === 0) {
+        leavesList.innerHTML = `<span class="text-muted">No pending or active leaves.</span>`;
+      } else {
+        leavesList.innerHTML = leaves.map((l) => {
+          const badge = l.status === "Approved"
+            ? `<span class="badge bg-success-subtle text-success border border-success-subtle">Approved</span>`
+            : l.status === "Pending"
+            ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Pending</span>`
+            : `<span class="badge bg-secondary-subtle text-secondary border">${this.escapeHtml(l.status)}</span>`;
+
+          const rebate = l.rebate_eligible
+            ? `<span class="text-success fw-bold">₹${l.total_rebate_amount} rebate</span>`
+            : `<span class="text-muted">No rebate</span>`;
+
+          return `
+            <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
+              <div>
+                <div class="fw-semibold text-dark">${this.formatDate(l.start_date)} &ndash; ${this.formatDate(l.end_date)}</div>
+                <div class="text-muted" style="font-size: 0.72rem;">${l.total_days} days &bull; ${rebate}</div>
+              </div>
+              <div>${badge}</div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+  },
+
+  async toggleMealOptOut(mealType, newStatus) {
+    const today = new Date().toISOString().split("T")[0];
+    try {
+      await this.apiRequest("/tenant/mess/opt-out", {
+        method: "POST",
+        body: JSON.stringify({
+          meal_type: mealType,
+          status: newStatus,
+          date: today,
+          notes: `Updated via resident portal`
+        })
+      });
+
+      this.showToast(`Updated ${mealType}: ${newStatus === 'Skipped' ? 'Marked as skipped' : 'You are marked dining'}!`, "success");
+      this.loadMessData();
+    } catch (err) {
+      console.error("[TenantPortal] Opt-out failed:", err);
+      this.showToast("Failed to update meal status: " + err.message, "danger");
+    }
+  },
+
+  openLeaveModal() {
+    const form = document.getElementById("tenantMealLeaveForm");
+    if (form) form.reset();
+
+    const alertBox = document.getElementById("tenantMealLeaveAlert");
+    if (alertBox) alertBox.classList.add("d-none");
+
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+    const end = new Date(Date.now() + 4 * 86400000).toISOString().split("T")[0];
+
+    const startInput = document.getElementById("tenantLeaveStart");
+    const endInput = document.getElementById("tenantLeaveEnd");
+    if (startInput) startInput.value = tomorrow;
+    if (endInput) endInput.value = end;
+
+    this.calculateRebateEstimate();
+
+    if (this.modals.mealLeave) {
+      this.modals.mealLeave.show();
+    }
+  },
+
+  calculateRebateEstimate() {
+    const startStr = document.getElementById("tenantLeaveStart")?.value;
+    const endStr = document.getElementById("tenantLeaveEnd")?.value;
+    const daysDisplay = document.getElementById("tenantRebateDaysDisplay");
+    const amountDisplay = document.getElementById("tenantRebateAmountDisplay");
+    const noteDisplay = document.getElementById("tenantRebateNoteDisplay");
+
+    if (!startStr || !endStr) return;
+
+    const start = new Date(startStr);
+    const end = new Date(endStr);
+    const diffTime = end.getTime() - start.getTime();
+    const days = Math.round(diffTime / (1000 * 3600 * 24)) + 1;
+
+    if (days <= 0 || isNaN(days)) {
+      if (daysDisplay) daysDisplay.textContent = "Invalid Dates";
+      if (amountDisplay) amountDisplay.textContent = "₹0";
+      return;
+    }
+
+    if (daysDisplay) daysDisplay.textContent = `${days} Days`;
+
+    if (days >= 3) {
+      const rebate = days * 100;
+      if (amountDisplay) amountDisplay.textContent = `₹${rebate.toLocaleString("en-IN")}`;
+      if (noteDisplay) noteDisplay.textContent = `Eligible for mess rebate (${days} days @ ₹100/day)!`;
+    } else {
+      if (amountDisplay) amountDisplay.textContent = `₹0`;
+      if (noteDisplay) noteDisplay.textContent = `Leaves under 3 days do not qualify for mess rebate.`;
+    }
+  },
+
+  async handleLeaveSubmit(e) {
+    e.preventDefault();
+    const start = document.getElementById("tenantLeaveStart").value;
+    const end = document.getElementById("tenantLeaveEnd").value;
+    const meals = document.getElementById("tenantLeaveMeals").value;
+    const reason = document.getElementById("tenantLeaveReason").value.trim();
+    const alertBox = document.getElementById("tenantMealLeaveAlert");
+    const submitBtn = document.getElementById("tenantMealLeaveSubmitBtn");
+
+    if (alertBox) alertBox.classList.add("d-none");
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      await this.apiRequest("/tenant/mess/leave", {
+        method: "POST",
+        body: JSON.stringify({
+          start_date: start,
+          end_date: end,
+          meals_affected: meals,
+          reason: reason || null
+        })
+      });
+
+      this.showToast("Meal leave request submitted successfully!", "success");
+      if (this.modals.mealLeave) this.modals.mealLeave.hide();
+      this.loadMessData();
+    } catch (err) {
+      console.error("[TenantPortal] Leave submission failed:", err);
+      if (alertBox) {
+        alertBox.textContent = err.message || "Failed to submit leave application.";
+        alertBox.classList.remove("d-none");
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  renderTenantWeeklyMenu(menuData) {
+    const container = document.getElementById("tenantWeeklyMenuContainer");
+    if (!container) return;
+
+    const days = menuData?.days || [];
+    if (days.length === 0) {
+      container.innerHTML = `<div class="col-12 text-center text-muted py-4">No weekly menu published yet.</div>`;
+      return;
+    }
+
+    container.innerHTML = days.map((d) => {
+      const mealsList = (d.meals || []).map((m) => {
+        const dietaryBadge = m.dietary_type === "Non-Veg"
+          ? `<span class="badge bg-danger-subtle text-danger" style="font-size: 0.7rem;">Non-Veg</span>`
+          : m.dietary_type === "Egg"
+          ? `<span class="badge bg-warning-subtle text-warning-emphasis" style="font-size: 0.7rem;">Egg</span>`
+          : `<span class="badge bg-success-subtle text-success" style="font-size: 0.7rem;">Veg</span>`;
+
+        return `
+          <div class="mb-2 pb-2 border-bottom">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.72rem;">${this.escapeHtml(m.meal_type)}</span>
+              ${dietaryBadge}
+            </div>
+            <div class="fw-semibold text-dark small">${this.escapeHtml(m.title)}</div>
+            <div class="text-muted" style="font-size: 0.72rem;">${this.escapeHtml(m.items_description || "")}</div>
+          </div>
+        `;
+      }).join("") || `<span class="text-muted small">No meals planned</span>`;
+
+      return `
+        <div class="col-md-6 col-xl-3">
+          <div class="card border rounded-3 p-3 h-100 bg-light">
+            <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-calendar-day me-1 text-primary"></i>${this.escapeHtml(d.day)}</h6>
+            ${mealsList}
+          </div>
+        </div>
+      `;
+    }).join("");
   },
 
   showToast(message, type = "info") {

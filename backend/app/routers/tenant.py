@@ -4,6 +4,7 @@ from typing import List, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -14,11 +15,22 @@ from app.models.notice import Notice
 from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.settlement import Settlement
+from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.schemas.settlement import (
     TenantNoticeToVacateRequest,
     SettlementResponse,
     NoDuesCertificateResponse,
 )
+from app.schemas.mess import (
+    TenantMealOptOutRequest,
+    TenantMealStatusResponse,
+    MealLeaveCreate,
+    MealLeaveResponse,
+    WeeklyMenuResponse,
+    DayMenu,
+    MessMenuResponse,
+)
+from app.routers.mess import to_menu_response, to_leave_response, DAYS_OF_WEEK, MEAL_TYPES
 from app.schemas.tenant import (
     TenantChangePinRequest,
     TenantComplaintCreate,
@@ -562,4 +574,193 @@ def get_tenant_no_dues_certificate(
         cleared_by=s.cleared_by or "Management",
         certificate_verification_hash=verification_hash,
     )
+
+
+# ============================================================================
+# RESIDENT MESS, MEAL ATTENDANCE & LEAVES
+# ============================================================================
+
+@router.get("/mess/menu", response_model=WeeklyMenuResponse)
+def get_tenant_mess_menu(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns weekly mess food menu for the resident's PG property.
+    """
+    pg_id = current_tenant.pg_id
+    pg = current_tenant.pg
+    menus = db.query(MessMenu).filter(MessMenu.pg_id == pg_id).all()
+    indexed_menus = {(m.day_of_week.capitalize(), m.meal_type.capitalize()): to_menu_response(m) for m in menus}
+
+    schedule = []
+    for day in DAYS_OF_WEEK:
+        day_meals = {}
+        for m_type in MEAL_TYPES:
+            day_meals[m_type] = indexed_menus.get((day, m_type), None)
+        schedule.append(DayMenu(day=day, meals=day_meals))
+
+    return WeeklyMenuResponse(
+        pg_id=pg_id,
+        pg_name=pg.name if pg else "My Property",
+        schedule=schedule,
+    )
+
+
+@router.get("/mess/status", response_model=TenantMealStatusResponse)
+def get_tenant_meal_status(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns today's meal menu, current attendance/opt-out status for each meal,
+    and active leave request if any.
+    """
+    today = date.today()
+    day_name = today.strftime("%A")
+    pg_id = current_tenant.pg_id
+
+    # Today's menu items
+    menus = db.query(MessMenu).filter(MessMenu.pg_id == pg_id, MessMenu.day_of_week == day_name).all()
+    today_menu_map = {m.meal_type.capitalize(): to_menu_response(m) for m in menus}
+    # Ensure all meal types exist in dict
+    for m_type in MEAL_TYPES:
+        if m_type not in today_menu_map:
+            today_menu_map[m_type] = None
+
+    # Today's recorded attendance for tenant
+    attendances = db.query(MealAttendance).filter(
+        MealAttendance.customer_id == current_tenant.id,
+        MealAttendance.date == today,
+    ).all()
+    today_att_map = {a.meal_type.capitalize(): a.status for a in attendances}
+    for m_type in MEAL_TYPES:
+        if m_type not in today_att_map:
+            today_att_map[m_type] = "Attended"  # Default is attending
+
+    # Check active leave
+    active_leave = (
+        db.query(MealLeave)
+        .filter(
+            MealLeave.customer_id == current_tenant.id,
+            MealLeave.start_date <= today,
+            MealLeave.end_date >= today,
+            MealLeave.status.in_(["Approved", "Pending"]),
+        )
+        .first()
+    )
+
+    # Monthly rebate credited
+    month_start = date(today.year, today.month, 1)
+    rebate_sum = (
+        db.query(func.sum(MealLeave.total_rebate_amount))
+        .filter(
+            MealLeave.customer_id == current_tenant.id,
+            MealLeave.status == "Approved",
+            MealLeave.is_rebate_credited == True,
+            MealLeave.start_date >= month_start,
+        )
+        .scalar()
+        or 0.0
+    )
+
+    return TenantMealStatusResponse(
+        today_date=today,
+        today_day=day_name,
+        day_of_week=day_name,
+        today_menu=today_menu_map,
+        today_attendance=today_att_map,
+        active_leave=to_leave_response(active_leave) if active_leave else None,
+        rebate_credited_this_month=round(rebate_sum, 2),
+        meals_today=[{"meal_type": k, "item": v.title if v else None} for k, v in today_menu_map.items()],
+    )
+
+
+@router.post("/mess/opt-out")
+def toggle_meal_opt_out(
+    payload: TenantMealOptOutRequest,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident self-service to skip or attend a specific meal (e.g. skip tonight's dinner).
+    """
+    meal_type = payload.meal_type.strip().capitalize()
+    status_val = payload.status.strip().capitalize()
+    if status_val not in ("Attended", "Skipped"):
+        status_val = "Skipped"
+
+    existing = (
+        db.query(MealAttendance)
+        .filter(
+            MealAttendance.customer_id == current_tenant.id,
+            MealAttendance.date == payload.date,
+            MealAttendance.meal_type == meal_type,
+        )
+        .first()
+    )
+
+    if existing:
+        existing.status = status_val
+        existing.marked_by = "Resident Self-Service"
+        existing.notes = payload.notes
+    else:
+        rec = MealAttendance(
+            user_id=current_tenant.pg.owner_id if current_tenant.pg else 1,
+            pg_id=current_tenant.pg_id,
+            customer_id=current_tenant.id,
+            date=payload.date,
+            meal_type=meal_type,
+            status=status_val,
+            marked_by="Resident Self-Service",
+            notes=payload.notes,
+        )
+        db.add(rec)
+
+    db.commit()
+    return {
+        "message": f"Successfully updated {meal_type} on {payload.date} to {status_val}.",
+        "meal_type": meal_type,
+        "status": status_val,
+        "date": str(payload.date),
+    }
+
+
+@router.post("/mess/leave", response_model=MealLeaveResponse, status_code=status.HTTP_201_CREATED)
+def submit_meal_leave_request(
+    payload: MealLeaveCreate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident submits planned meal leave for upcoming dates (e.g. weekend vacation or festival).
+    """
+    if payload.end_date < payload.start_date:
+        raise HTTPException(status_code=400, detail="End date cannot be earlier than start date.")
+
+    total_days = (payload.end_date - payload.start_date).days + 1
+    rebate_eligible = total_days >= 3
+    rebate_rate = 100.0
+    total_rebate = round(total_days * rebate_rate, 2) if rebate_eligible else 0.0
+
+    leave = MealLeave(
+        user_id=current_tenant.pg.owner_id if current_tenant.pg else 1,
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        meals_affected=payload.meals_affected,
+        total_days=total_days,
+        reason=payload.reason,
+        status="Pending",
+        rebate_eligible=rebate_eligible,
+        rebate_amount_per_day=rebate_rate,
+        total_rebate_amount=total_rebate,
+        admin_notes="Submitted via Resident Portal",
+    )
+    db.add(leave)
+    db.commit()
+    db.refresh(leave)
+    return to_leave_response(leave)
+
 

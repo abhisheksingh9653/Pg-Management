@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, check_db_connection, engine, SessionLocal
-from app.routers import auth, pgs, customers, payments, reports, complaints, notices, tenant, expenses, rooms, communications, settlements
+from app.routers import auth, pgs, customers, payments, reports, complaints, notices, tenant, expenses, rooms, communications, settlements, mess
 
 # Initialize database tables and seed default admin safely
 def init_db():
@@ -60,6 +60,7 @@ app.include_router(expenses.router, prefix="/api")
 app.include_router(rooms.router, prefix="/api")
 app.include_router(communications.router, prefix="/api")
 app.include_router(settlements.router, prefix="/api")
+app.include_router(mess.router, prefix="/api")
 
 
 @app.get("/", include_in_schema=False)
