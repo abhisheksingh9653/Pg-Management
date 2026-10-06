@@ -17,6 +17,9 @@ from app.models.pg import PG
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass, generate_pass_code
+from app.models.utility import ElectricityMeterReading, UtilityBillSplit
+from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
+from app.routers.utilities import serialize_split
 from app.schemas.settlement import (
     TenantNoticeToVacateRequest,
     SettlementResponse,
@@ -859,5 +862,73 @@ def cancel_visitor_pass_request(
     pass_record.status = "Cancelled"
     db.commit()
     return {"message": "Visitor pass cancelled successfully", "id": visitor_id}
+
+
+# ============================================================================
+# 9. RESIDENT UTILITY & ELECTRICITY METER BILLS
+# ============================================================================
+
+@router.get("/utilities", response_model=TenantUtilityOverviewResponse)
+def get_tenant_utilities(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns the resident's room electricity meter status, current reading,
+    roommate split count, and personal utility billing history.
+    """
+    room_no = current_tenant.room_no
+    pg_id = current_tenant.pg_id
+
+    # Active roommates in this room
+    roommates_count = (
+        db.query(Customer)
+        .filter(Customer.pg_id == pg_id, Customer.room_no == room_no, Customer.status == "active")
+        .count()
+    ) or 1
+
+    # Latest reading for room
+    latest_reading = (
+        db.query(ElectricityMeterReading)
+        .filter(ElectricityMeterReading.pg_id == pg_id, ElectricityMeterReading.room_number == room_no)
+        .order_by(ElectricityMeterReading.reading_date.desc(), ElectricityMeterReading.id.desc())
+        .first()
+    )
+
+    meter_number = latest_reading.meter_number if latest_reading else f"MTR-{room_no}"
+    latest_curr = float(latest_reading.current_reading) if latest_reading else 0.0
+    latest_units = float(latest_reading.units_consumed) if latest_reading else 0.0
+    latest_bill = float(latest_reading.total_amount) if latest_reading else 0.0
+
+    # Tenant's personal splits
+    splits = (
+        db.query(UtilityBillSplit)
+        .filter(UtilityBillSplit.customer_id == current_tenant.id)
+        .order_by(UtilityBillSplit.billing_cycle.desc(), UtilityBillSplit.id.desc())
+        .all()
+    )
+
+    unpaid_splits = [s for s in splits if s.status != "Paid"]
+    unpaid_count = len(unpaid_splits)
+    unpaid_amount = sum(float(s.amount or 0.0) for s in unpaid_splits)
+
+    return TenantUtilityOverviewResponse(
+        room_number=room_no,
+        meter_number=meter_number,
+        latest_reading=latest_curr,
+        latest_units_consumed=latest_units,
+        latest_total_room_bill=latest_bill,
+        active_roommates_count=roommates_count,
+        active_occupants_count=roommates_count,
+        unpaid_splits_count=unpaid_count,
+        total_unpaid_amount=round(unpaid_amount, 2),
+        tenant_unpaid_balance=round(unpaid_amount, 2),
+        billing_cycle=latest_reading.billing_cycle if latest_reading else date.today().strftime("%Y-%m"),
+        current_reading=latest_curr,
+        current_cycle_units=latest_units,
+        current_cycle_total_bill=latest_bill,
+        splits=[serialize_split(s) for s in splits],
+    )
+
 
 

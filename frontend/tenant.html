@@ -329,6 +329,22 @@
           <span>Visitors & Guest Stay</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-utility-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-utility"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-utility"
+          aria-selected="false"
+        >
+          <i class="bi bi-lightning-charge fs-6 text-warning"></i>
+          <span>Electricity & Utilities</span>
+          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantUtilityBadge">Due</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -880,6 +896,93 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 8: ELECTRICITY & UTILITIES METER BILLING                   -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-utility" role="tabpanel" aria-labelledby="nav-tenant-utility-tab">
+        <!-- Sub-Meter Status Highlight Banner -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+          <div class="card-body p-4 bg-gradient" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white;">
+            <div class="row g-3 align-items-center">
+              <div class="col-md-7">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="badge bg-warning text-dark fw-bold px-3 py-1 rounded-pill">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Active Room Sub-Meter
+                  </span>
+                  <span class="badge bg-white bg-opacity-25 text-white font-monospace" id="tu-meter-no">MTR-...</span>
+                </div>
+                <h4 class="fw-bold mb-1" style="font-family: 'Outfit', sans-serif;">
+                  Room <span id="tu-room-no">-</span> Electricity Meter
+                </h4>
+                <p class="text-white-50 small mb-0">
+                  Sub-meter units and monthly charges are automatically split equally across all <span id="tu-roommates-count" class="text-white fw-bold">0</span> staying roommates.
+                </p>
+              </div>
+              <div class="col-md-5 text-md-end">
+                <div class="p-3 bg-white bg-opacity-10 rounded-3 border border-white border-opacity-10 d-inline-block text-start w-100" style="max-width: 280px;">
+                  <div class="small text-white-50">Your Unpaid Utility Balance:</div>
+                  <div class="h3 fw-bold text-warning mb-1" id="tu-unpaid-balance">₹0.00</div>
+                  <div class="small text-white-50">Current Cycle: <span class="text-white font-monospace" id="tu-billing-cycle">-</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stats Strip -->
+          <div class="card-footer bg-white border-0 p-3">
+            <div class="row g-2 text-center">
+              <div class="col-4 border-end">
+                <div class="text-muted small">Latest Reading</div>
+                <div class="fw-bold fs-6 text-dark font-monospace" id="tu-curr-reading">0.0 kWh</div>
+              </div>
+              <div class="col-4 border-end">
+                <div class="text-muted small">Cycle Consumption</div>
+                <div class="fw-bold fs-6 text-warning-emphasis font-monospace" id="tu-cycle-units">0.0 kWh</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted small">Total Room Bill</div>
+                <div class="fw-bold fs-6 text-primary" id="tu-total-bill">₹0.00</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Personal Utility Share History Ledger -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-clock-history text-primary fs-5"></i>
+              <h6 class="fw-bold mb-0 text-dark">Your Monthly Utility Share Invoices</h6>
+            </div>
+            <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="loadTenantUtilities()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
+                  <th class="ps-4">Billing Cycle</th>
+                  <th>Room Sub-Meter</th>
+                  <th>Your Share %</th>
+                  <th>Units (kWh)</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th class="text-end pe-4">Payment Info</th>
+                </tr>
+              </thead>
+              <tbody id="tenantUtilityTableBody">
+                <tr>
+                  <td colspan="7" class="text-center py-4 text-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div> Loading electricity bills...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

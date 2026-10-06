@@ -873,8 +873,91 @@ def main():
     assert status == 200, f"Delete visitor failed: {del_walkin}"
     print(f"  [PASS] Cleaned up Test Visitor Pass #{walkin_id} successfully")
 
+    # 18. Room Electricity & Utility Meter Billing Engine & Multi-Occupant Split
+    print("\n[STEP 18] Verifying Room Electricity & Utility Meter Billing Engine...")
+
+    # A. Fetch utility dashboard stats
+    status, u_stats = request(f"{BACKEND_BASE}/utilities/stats", headers=auth_headers)
+    assert status == 200, f"Utility stats failed: {u_stats}"
+    assert "total_units_consumed" in u_stats
+    assert "total_bill_amount" in u_stats
+    assert "total_rooms_metered" in u_stats
+    print(f"  [PASS] Utilities Stats -> Rooms Metered: {u_stats.get('total_rooms_metered')}, Total Billed: Rs.{u_stats.get('total_bill_amount', 0):,.2f}, Total Units: {u_stats.get('total_units_consumed', 0):.1f} kWh")
+
+    # B. Look up previous reading & active roommates for Room 101 in PG 1
+    pg1_id = pgs[0].get("id")
+    status, room_info = request(f"{BACKEND_BASE}/utilities/room-previous-reading?pg_id={pg1_id}&room_number=101", headers=auth_headers)
+    assert status == 200, f"Room previous reading lookup failed: {room_info}"
+    assert "last_reading" in room_info
+    assert "active_occupants" in room_info
+    last_reading = room_info.get("last_reading", 0.0)
+    occupants = room_info.get("active_occupants", [])
+    print(f"  [PASS] PG 1 Room 101 Meter Lookup -> Previous Reading: {last_reading} kWh, Active Occupants: {len(occupants)}")
+
+    # C. Record new electricity sub-meter reading with automated equal split
+    curr_reading = round(last_reading + 120.0, 1)  # 120 kWh consumed
+    current_cycle = date.today().strftime("%Y-%m")
+    reading_payload = {
+        "pg_id": pg1_id,
+        "room_number": "101",
+        "meter_number": "MTR-101-E2E",
+        "billing_cycle": current_cycle,
+        "previous_reading": last_reading,
+        "current_reading": curr_reading,
+        "rate_per_unit": 10.0,
+        "reading_date": str(date.today()),
+        "notes": "E2E automated electricity meter billing verification test",
+    }
+    status, created_reading = request(f"{BACKEND_BASE}/utilities/readings", method="POST", data=reading_payload, headers=auth_headers)
+    assert status == 201, f"Record meter reading failed: {created_reading}"
+    reading_id = created_reading.get("id")
+    assert created_reading.get("units_consumed") == 120.0
+    assert created_reading.get("total_amount") == 1200.0  # 120 * 10
+    splits = created_reading.get("splits", [])
+    print(f"  [PASS] Recorded Meter Reading #{reading_id}: 120.0 kWh consumed @ Rs.10/kWh = Rs.1,200.00 Total Bill")
+    if splits:
+        print(f"  [PASS] Automated Multi-Occupant Split: {len(splits)} roommates split equally @ Rs.{splits[0].get('amount'):,.2f} each ({splits[0].get('share_percentage')}%)")
+
+    # D. Resident Portal: Active resident Aarav fetches room electricity meter overview
+    status, aarav_login = request(
+        f"{BACKEND_BASE}/tenant/login",
+        method="POST",
+        data={"phone": "9876500001", "pin": "0001"}
+    )
+    assert status == 200, f"Aarav login failed: {aarav_login}"
+    aarav_headers = {"Authorization": f"Bearer {aarav_login.get('access_token')}"}
+
+    status, tenant_u = request(f"{BACKEND_BASE}/tenant/utilities", headers=aarav_headers)
+    assert status == 200, f"Tenant utilities fetch failed: {tenant_u}"
+    assert "tenant_unpaid_balance" in tenant_u
+    assert "splits" in tenant_u
+    print(f"  [PASS] Resident Portal Utilities -> Resident: Aarav, Room: {tenant_u.get('room_number')}, Meter: {tenant_u.get('meter_number')}, Unpaid Balance: Rs.{tenant_u.get('tenant_unpaid_balance', 0):,.2f}")
+
+    # E. Settle payment for Aarav's utility share
+    if splits:
+        target_split_id = splits[0].get("id")
+        settle_split_payload = {
+            "payment_mode": "UPI",
+            "transaction_ref": "UPI/UTILITY/E2E-9988",
+            "notes": "E2E split settlement test"
+        }
+        status, settled_split = request(f"{BACKEND_BASE}/utilities/splits/{target_split_id}/pay", method="PUT", data=settle_split_payload, headers=auth_headers)
+        assert status == 200, f"Settle split failed: {settled_split}"
+        assert settled_split.get("status") == "Paid"
+        print(f"  [PASS] Settled Resident Utility Split #{target_split_id}: Paid Rs.{settled_split.get('amount')} via UPI")
+
+    # F. Export downloadable CSV ledger
+    status, csv_data = request(f"{BACKEND_BASE}/utilities/export?pg_id={pg1_id}&billing_cycle={current_cycle}", headers=auth_headers)
+    assert status == 200, f"Utility export CSV failed"
+    print(f"  [PASS] Exported CSV Utility Ledger: Size={len(str(csv_data))} bytes")
+
+    # G. Cleanup test meter reading
+    status, del_reading = request(f"{BACKEND_BASE}/utilities/readings/{reading_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete meter reading failed: {del_reading}"
+    print(f"  [PASS] Cleaned up Test Meter Reading #{reading_id} and splits successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 17 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 18 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

@@ -135,6 +135,14 @@ const TenantPortal = {
     if (visitTypeSelect) visitTypeSelect.addEventListener("change", updateVisitorFeePreview);
     if (expectedDateInput) expectedDateInput.addEventListener("change", updateVisitorFeePreview);
     if (stayEndDateInput) stayEndDateInput.addEventListener("change", updateVisitorFeePreview);
+
+    // Electricity & Utilities tab activation refresh
+    const utilityTabBtn = document.getElementById("nav-tenant-utility-tab");
+    if (utilityTabBtn) {
+      utilityTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantUtilities();
+      });
+    }
   },
 
   getToken() {
@@ -288,6 +296,7 @@ const TenantPortal = {
       this.loadSettlement(),
       this.loadMessData(),
       this.loadTenantVisitors(),
+      this.loadTenantUtilities(),
     ]);
   },
 
@@ -1653,6 +1662,101 @@ const TenantPortal = {
     }
   },
 
+  async loadTenantUtilities() {
+    const tableBody = document.getElementById("tenantUtilityTableBody");
+    if (tableBody) {
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm text-primary me-2"></div> Loading electricity bills...
+          </td>
+        </tr>
+      `;
+    }
+
+    try {
+      const data = await this.apiRequest("/tenant/utilities");
+
+      // Populate highlight header
+      const roomEl = document.getElementById("tu-room-no");
+      const meterEl = document.getElementById("tu-meter-no");
+      const roommatesEl = document.getElementById("tu-roommates-count");
+      const unpaidEl = document.getElementById("tu-unpaid-balance");
+      const cycleEl = document.getElementById("tu-billing-cycle");
+      const currReadingEl = document.getElementById("tu-curr-reading");
+      const cycleUnitsEl = document.getElementById("tu-cycle-units");
+      const totalBillEl = document.getElementById("tu-total-bill");
+      const badgeEl = document.getElementById("tenantUtilityBadge");
+
+      if (roomEl) roomEl.textContent = data.room_number;
+      if (meterEl) meterEl.textContent = data.meter_number;
+      if (roommatesEl) roommatesEl.textContent = data.active_occupants_count;
+      if (unpaidEl) unpaidEl.textContent = `₹${data.tenant_unpaid_balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+      if (cycleEl) cycleEl.textContent = data.billing_cycle;
+      if (currReadingEl) currReadingEl.textContent = `${data.current_reading.toFixed(1)} kWh`;
+      if (cycleUnitsEl) cycleUnitsEl.textContent = `${data.current_cycle_units.toFixed(1)} kWh`;
+      if (totalBillEl) totalBillEl.textContent = `₹${data.current_cycle_total_bill.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+
+      if (badgeEl) {
+        if (data.tenant_unpaid_balance > 0) {
+          badgeEl.textContent = `₹${Math.round(data.tenant_unpaid_balance)} Due`;
+          badgeEl.classList.remove("d-none");
+        } else {
+          badgeEl.classList.add("d-none");
+        }
+      }
+
+      // Populate splits history table
+      if (tableBody) {
+        const splits = data.splits || [];
+        if (splits.length === 0) {
+          tableBody.innerHTML = `
+            <tr>
+              <td colspan="7" class="text-center py-5 text-muted">
+                <i class="bi bi-lightning-charge fs-3 d-block mb-2 text-warning"></i>
+                No electricity sub-meter bills recorded for your room yet.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tableBody.innerHTML = splits.map(s => {
+          const statusBadge = s.status === "Paid"
+            ? `<span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Paid</span>`
+            : `<span class="badge bg-danger-subtle text-danger"><i class="bi bi-clock me-1"></i>Payment Due</span>`;
+
+          const paymentInfo = s.status === "Paid"
+            ? `<span class="small text-muted font-monospace">${this.escapeHtml(s.payment_mode || "Paid")}${s.transaction_ref ? ` (${this.escapeHtml(s.transaction_ref)})` : ""}</span>`
+            : `<span class="badge bg-warning-subtle text-warning-emphasis">Pending collection</span>`;
+
+          return `
+            <tr>
+              <td class="ps-4 fw-bold text-dark">${this.escapeHtml(s.billing_cycle)}</td>
+              <td><span class="badge bg-light text-dark font-monospace border">${this.escapeHtml(data.meter_number)}</span></td>
+              <td><span class="badge bg-primary-subtle text-primary border">${s.share_percentage}% Equal Share</span></td>
+              <td class="font-monospace">${s.units_share.toFixed(1)} kWh</td>
+              <td class="fw-bold text-dark">₹${s.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+              <td>${statusBadge}</td>
+              <td class="text-end pe-4">${paymentInfo}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    } catch (err) {
+      console.error("[TenantPortal] Error loading utilities:", err);
+      if (tableBody) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="text-center py-4 text-danger">
+              Failed to load electricity utility data: ${this.escapeHtml(err.message)}
+            </td>
+          </tr>
+        `;
+      }
+    }
+  },
+
   escapeHtml(str) {
     if (str === null || str === undefined) return "";
     return String(str)
@@ -1664,7 +1768,11 @@ const TenantPortal = {
   },
 };
 
+// Global helper
+window.loadTenantUtilities = () => TenantPortal.loadTenantUtilities();
+
 // Auto-initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {
   TenantPortal.init();
 });
+

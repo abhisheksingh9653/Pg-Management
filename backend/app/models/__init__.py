@@ -10,6 +10,7 @@ from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass
+from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 
 __all__ = [
     "User",
@@ -26,5 +27,7 @@ __all__ = [
     "MealAttendance",
     "MealLeave",
     "VisitorPass",
+    "ElectricityMeterReading",
+    "UtilityBillSplit",
 ]
 

@@ -12,6 +12,7 @@ from app.models.communication import CommunicationLog
 from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass
+from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -250,6 +251,153 @@ def seed_visitor_records(db: Session, admin_user: User, pg: PG, customers: list)
         db.commit()
 
 
+def seed_utility_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed realistic electricity sub-meter readings and roommate bill splits."""
+    existing = db.query(ElectricityMeterReading).filter(ElectricityMeterReading.pg_id == pg.id).count()
+    if existing == 0 and len(customers) >= 2:
+        print(f"[SEED] Creating sample electricity meter readings and roommate splits for {pg.name}...")
+        today = date.today()
+        current_cycle = today.strftime("%Y-%m")
+        prev_cycle = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+
+        c1 = next((c for c in customers if c.room_no == "101"), customers[0])
+        c2 = next((c for c in customers if c.room_no == "101" and c.id != c1.id), customers[1])
+
+        # 1. Room 101 - Current Cycle (2 roommates split 50/50)
+        reading_101 = ElectricityMeterReading(
+            pg_id=pg.id,
+            room_number="101",
+            meter_number="MTR-101",
+            billing_cycle=current_cycle,
+            previous_reading=1420.0,
+            current_reading=1560.0,
+            units_consumed=140.0,
+            rate_per_unit=10.0,
+            total_amount=1400.0,
+            reading_date=today - timedelta(days=2),
+            status="Billed",
+            notes="October meter audit. Split among Room 101 occupants.",
+        )
+        db.add(reading_101)
+        db.flush()
+
+        # Split 1: Aarav Sharma (Paid)
+        split1 = UtilityBillSplit(
+            reading_id=reading_101.id,
+            customer_id=c1.id,
+            pg_id=pg.id,
+            room_number="101",
+            billing_cycle=current_cycle,
+            share_percentage=50.0,
+            units_share=70.0,
+            amount=700.0,
+            status="Paid",
+            paid_at=datetime.utcnow() - timedelta(days=1),
+            payment_mode="UPI",
+            transaction_ref="UPI/UTL/20261005/01",
+            notes="Settled via UPI instant payment",
+        )
+        # Split 2: Priya Patel (Unpaid)
+        split2 = UtilityBillSplit(
+            reading_id=reading_101.id,
+            customer_id=c2.id,
+            pg_id=pg.id,
+            room_number="101",
+            billing_cycle=current_cycle,
+            share_percentage=50.0,
+            units_share=70.0,
+            amount=700.0,
+            status="Unpaid",
+            notes="Due with October month rent invoice",
+        )
+        db.add_all([split1, split2])
+
+        # 2. Room 202 - Current Cycle
+        c_202 = next((c for c in customers if c.room_no == "202"), None)
+        reading_202 = ElectricityMeterReading(
+            pg_id=pg.id,
+            room_number="202",
+            meter_number="MTR-202",
+            billing_cycle=current_cycle,
+            previous_reading=880.0,
+            current_reading=975.0,
+            units_consumed=95.0,
+            rate_per_unit=10.0,
+            total_amount=950.0,
+            reading_date=today - timedelta(days=2),
+            status="Billed",
+            notes="Room 202 regular consumption.",
+        )
+        db.add(reading_202)
+        db.flush()
+
+        if c_202:
+            split_202 = UtilityBillSplit(
+                reading_id=reading_202.id,
+                customer_id=c_202.id,
+                pg_id=pg.id,
+                room_number="202",
+                billing_cycle=current_cycle,
+                share_percentage=100.0,
+                units_share=95.0,
+                amount=950.0,
+                status="Unpaid",
+                notes="Single occupancy bill",
+            )
+            db.add(split_202)
+
+        # 3. Room 101 - Previous Month (Fully settled)
+        reading_prev = ElectricityMeterReading(
+            pg_id=pg.id,
+            room_number="101",
+            meter_number="MTR-101",
+            billing_cycle=prev_cycle,
+            previous_reading=1290.0,
+            current_reading=1420.0,
+            units_consumed=130.0,
+            rate_per_unit=10.0,
+            total_amount=1300.0,
+            reading_date=today - timedelta(days=32),
+            status="Paid",
+            notes="Previous month bill - all splits settled.",
+        )
+        db.add(reading_prev)
+        db.flush()
+
+        prev_split1 = UtilityBillSplit(
+            reading_id=reading_prev.id,
+            customer_id=c1.id,
+            pg_id=pg.id,
+            room_number="101",
+            billing_cycle=prev_cycle,
+            share_percentage=50.0,
+            units_share=65.0,
+            amount=650.0,
+            status="Paid",
+            paid_at=datetime.utcnow() - timedelta(days=28),
+            payment_mode="UPI",
+            transaction_ref="UPI/UTL/20260905/01",
+            notes="Settled on time",
+        )
+        prev_split2 = UtilityBillSplit(
+            reading_id=reading_prev.id,
+            customer_id=c2.id,
+            pg_id=pg.id,
+            room_number="101",
+            billing_cycle=prev_cycle,
+            share_percentage=50.0,
+            units_share=65.0,
+            amount=650.0,
+            status="Paid",
+            paid_at=datetime.utcnow() - timedelta(days=27),
+            payment_mode="Cash",
+            transaction_ref="CASH-REC-092",
+            notes="Cash paid at reception",
+        )
+        db.add_all([prev_split1, prev_split2])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -264,6 +412,7 @@ def seed_sample_data(db: Session, admin_user: User):
         if pg1 and customers:
             seed_mess_records(db, admin_user, pg1, customers)
             seed_visitor_records(db, admin_user, pg1, customers)
+            seed_utility_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -853,7 +1002,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Visitor & Overnight Guest Passes
         seed_visitor_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, and visitors seeded successfully!")
+        # Seed realistic Electricity Sub-Meter Readings & Roommate Splits
+        seed_utility_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, and utilities seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
