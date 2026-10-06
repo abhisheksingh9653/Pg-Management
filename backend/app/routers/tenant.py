@@ -1,3 +1,4 @@
+import hashlib
 from datetime import date, datetime
 from typing import List, Optional
 from urllib.parse import quote
@@ -12,6 +13,12 @@ from app.models.customer import Customer
 from app.models.notice import Notice
 from app.models.payment import Payment
 from app.models.pg import PG
+from app.models.settlement import Settlement
+from app.schemas.settlement import (
+    TenantNoticeToVacateRequest,
+    SettlementResponse,
+    NoDuesCertificateResponse,
+)
 from app.schemas.tenant import (
     TenantChangePinRequest,
     TenantComplaintCreate,
@@ -46,14 +53,14 @@ def tenant_login(login_data: TenantLoginRequest, db: Session = Depends(get_db)):
     search_term = clean_phone[-10:] if len(clean_phone) >= 10 else clean_phone
     customer = (
         db.query(Customer)
-        .filter(Customer.phone.endswith(search_term), Customer.status == "active")
+        .filter(Customer.phone.endswith(search_term), Customer.status.in_(["active", "vacated"]))
         .first()
     )
 
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="No active resident found with this phone number. Please contact your PG manager.",
+            detail="No registered resident found with this phone number. Please contact your PG manager.",
         )
 
     # Determine expected PIN
@@ -362,3 +369,197 @@ def change_tenant_pin(
     db.commit()
 
     return {"message": "Portal PIN updated successfully."}
+
+
+@router.post("/notice-to-vacate", status_code=status.HTTP_201_CREATED)
+def submit_notice_to_vacate(
+    payload: TenantNoticeToVacateRequest,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Allows an authenticated resident to submit an official notice to vacate,
+    register planned check-out date, and provide refund UPI/Bank details.
+    """
+    # Check if there is already an active pending settlement
+    existing = (
+        db.query(Settlement)
+        .filter(
+            Settlement.customer_id == current_tenant.id,
+            Settlement.status.in_(["pending", "under_inspection", "approved"]),
+        )
+        .first()
+    )
+    if existing:
+        return {
+            "message": "Notice to vacate is already on file.",
+            "settlement_id": existing.id,
+            "settlement_number": existing.settlement_number,
+            "status": existing.status,
+            "vacate_date": str(existing.vacate_date),
+        }
+
+    # Generate settlement number
+    month_clean = payload.planned_vacate_date.strftime("%Y%m")
+    prefix = f"CLR-{month_clean}"
+    count = db.query(Settlement).filter(Settlement.settlement_number.like(f"{prefix}%")).count()
+    settlement_no = f"{prefix}-{count + 1:04d}"
+
+    deposit_held = float(current_tenant.security_deposit or 0.0)
+
+    settlement = Settlement(
+        user_id=current_tenant.pg.owner_id if current_tenant.pg else 1,
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        settlement_number=settlement_no,
+        status="pending",
+        notice_date=date.today(),
+        vacate_date=payload.planned_vacate_date,
+        keys_returned=False,
+        room_inspection_passed=False,
+        inspection_notes=f"Tenant Notice: {payload.reason}" if payload.reason else "Pending landlord room inspection",
+        security_deposit_held=deposit_held,
+        net_refund_amount=deposit_held,
+        tenant_bank_account=payload.refund_upi_or_bank,
+        tenant_forwarding_address=payload.forwarding_address,
+    )
+    db.add(settlement)
+    db.commit()
+    db.refresh(settlement)
+
+    return {
+        "message": "Notice to vacate submitted successfully. The manager will schedule your room inspection.",
+        "settlement_id": settlement.id,
+        "settlement_number": settlement.settlement_number,
+        "status": settlement.status,
+        "vacate_date": str(settlement.vacate_date),
+    }
+
+
+@router.get("/settlement")
+def get_tenant_settlement_status(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns the resident's move-out clearance status, inspection results,
+    deductions breakdown, and refund payout details.
+    """
+    settlement = (
+        db.query(Settlement)
+        .filter(Settlement.customer_id == current_tenant.id)
+        .order_by(Settlement.id.desc())
+        .first()
+    )
+    if not settlement:
+        return {
+            "has_settlement": False,
+            "security_deposit_held": float(current_tenant.security_deposit or 0.0),
+        }
+
+    total_deductions = round(
+        (settlement.unpaid_rent_deduction or 0.0)
+        + (settlement.utility_charges_deduction or 0.0)
+        + (settlement.damage_repair_deduction or 0.0)
+        + (settlement.cleaning_charges_deduction or 0.0)
+        + (settlement.other_deductions or 0.0),
+        2,
+    )
+
+    return {
+        "has_settlement": True,
+        "settlement_id": settlement.id,
+        "settlement_number": settlement.settlement_number,
+        "status": settlement.status,
+        "notice_date": str(settlement.notice_date) if settlement.notice_date else None,
+        "vacate_date": str(settlement.vacate_date),
+        "keys_returned": settlement.keys_returned,
+        "room_inspection_passed": settlement.room_inspection_passed,
+        "inspection_notes": settlement.inspection_notes,
+        "security_deposit_held": round(settlement.security_deposit_held or 0.0, 2),
+        "unpaid_rent_deduction": round(settlement.unpaid_rent_deduction or 0.0, 2),
+        "damage_repair_deduction": round(settlement.damage_repair_deduction or 0.0, 2),
+        "cleaning_charges_deduction": round(settlement.cleaning_charges_deduction or 0.0, 2),
+        "utility_charges_deduction": round(settlement.utility_charges_deduction or 0.0, 2),
+        "other_deductions": round(settlement.other_deductions or 0.0, 2),
+        "total_deductions": total_deductions,
+        "deduction_reasons": settlement.deduction_reasons,
+        "net_refund_amount": round(settlement.net_refund_amount or 0.0, 2),
+        "refund_payment_mode": settlement.refund_payment_mode,
+        "refund_transaction_ref": settlement.refund_transaction_ref,
+        "refund_paid_date": str(settlement.refund_paid_date) if settlement.refund_paid_date else None,
+        "tenant_bank_account": settlement.tenant_bank_account,
+        "cleared_by": settlement.cleared_by,
+    }
+
+
+@router.get("/settlement/certificate", response_model=NoDuesCertificateResponse)
+def get_tenant_no_dues_certificate(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns the resident's authentic No-Dues Clearance Certificate with digital seal.
+    """
+    s = (
+        db.query(Settlement)
+        .filter(Settlement.customer_id == current_tenant.id)
+        .order_by(Settlement.id.desc())
+        .first()
+    )
+    if not s:
+        raise HTTPException(status_code=404, detail="No settlement record found for resident.")
+
+    c = s.customer
+    p = s.pg
+
+    join_str = c.joining_date.strftime("%d %b %Y") if (c and c.joining_date) else "N/A"
+    vacate_str = s.vacate_date.strftime("%d %b %Y")
+    stay_duration = f"{join_str} to {vacate_str}"
+
+    total_deductions = round(
+        (s.unpaid_rent_deduction or 0.0)
+        + (s.utility_charges_deduction or 0.0)
+        + (s.damage_repair_deduction or 0.0)
+        + (s.cleaning_charges_deduction or 0.0)
+        + (s.other_deductions or 0.0),
+        2,
+    )
+
+    hash_payload = f"{s.settlement_number}:{c.id if c else 0}:{s.net_refund_amount}:{s.vacate_date}"
+    verification_hash = hashlib.sha256(hash_payload.encode()).hexdigest()[:16].upper()
+
+    return NoDuesCertificateResponse(
+        settlement_number=s.settlement_number,
+        issue_date=s.vacate_date,
+        property_name=p.name if p else "PG Residency",
+        property_address=p.address if p else "-",
+        property_contact=p.contact_number if p else "-",
+        landlord_name=p.owner.username if (p and p.owner) else "Management",
+        resident_name=c.name if c else "Resident",
+        resident_phone=c.phone if c else "-",
+        resident_email=c.email if c else None,
+        room_no=c.room_no if c else None,
+        bed_no=c.bed_no if c else None,
+        stay_duration=stay_duration,
+        joining_date=c.joining_date if c else None,
+        vacate_date=s.vacate_date,
+        keys_returned=s.keys_returned,
+        room_inspection_passed=s.room_inspection_passed,
+        inspection_remarks=s.inspection_notes or "Room and fixtures verified in acceptable order.",
+        security_deposit=round(s.security_deposit_held or 0.0, 2),
+        unpaid_rent_deduction=round(s.unpaid_rent_deduction or 0.0, 2),
+        damages_deduction=round(s.damage_repair_deduction or 0.0, 2),
+        cleaning_deduction=round(s.cleaning_charges_deduction or 0.0, 2),
+        utility_deduction=round(s.utility_charges_deduction or 0.0, 2),
+        other_deduction=round(s.other_deductions or 0.0, 2),
+        total_deductions=total_deductions,
+        net_refund_amount=round(s.net_refund_amount or 0.0, 2),
+        refund_status=s.status.upper(),
+        payout_mode=s.refund_payment_mode or "Pending Processing",
+        transaction_ref=s.refund_transaction_ref or "N/A",
+        payout_date=s.refund_paid_date,
+        cleared_by=s.cleared_by or "Management",
+        certificate_verification_hash=verification_hash,
+    )
+

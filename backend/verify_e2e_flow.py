@@ -2,8 +2,9 @@
 Automated End-to-End Simulation Script
 Verifies all backend endpoints, authentication flows, and frontend static assets.
 """
-import sys
+from datetime import date, timedelta
 import json
+import sys
 import urllib.request
 import urllib.error
 
@@ -51,7 +52,23 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js", "js/expenses.js", "js/rooms.js", "js/communications.js"]
+    pages = [
+        "login.html",
+        "dashboard.html",
+        "tenant.html",
+        "css/style.css",
+        "js/config.js",
+        "js/api.js",
+        "js/payments.js",
+        "js/reports.js",
+        "js/complaints.js",
+        "js/notices.js",
+        "js/tenant.js",
+        "js/expenses.js",
+        "js/rooms.js",
+        "js/communications.js",
+        "js/settlements.js",
+    ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -496,8 +513,98 @@ def main():
         request(f"{BACKEND_BASE}/communications/logs/{welcome_log_id}", method="DELETE", headers=auth_headers)
     print(f"  [PASS] Cleaned up temporary test communication log records successfully")
 
+    # 15. Move-Out Clearance & Security Deposit Refund Settlement Desk
+    print("\n[STEP 15] Verifying Move-Out Clearance & Security Deposit Refund Desk...")
+    # A. Fetch settlements dashboard stats
+    status, settle_stats = request(f"{BACKEND_BASE}/settlements/stats", headers=auth_headers)
+    assert status == 200, f"Fetch settlements stats failed: {settle_stats}"
+    assert "total_settlements" in settle_stats
+    assert "pending_inspections" in settle_stats
+    print(f"  [PASS] Settlement Stats -> Total: {settle_stats.get('total_settlements')}, Pending Inspections: {settle_stats.get('pending_inspections')}, Total Refunded: Rs.{settle_stats.get('total_refunded_amount', 0):,.2f}")
+
+    # B. Fetch candidate pre-calculation for seeded tenant
+    status, candidate = request(f"{BACKEND_BASE}/settlements/candidate/{t_profile.get('id')}", headers=auth_headers)
+    assert status == 200, f"Candidate precalc failed: {candidate}"
+    assert candidate.get("customer_id") == t_profile.get("id")
+    assert "security_deposit_held" in candidate
+    deposit_held = candidate.get("security_deposit_held")
+    print(f"  [PASS] Candidate Calculation -> Resident '{candidate.get('customer_name')}' | Deposit Held: Rs.{deposit_held:,.2f} | Suggested Refund: Rs.{candidate.get('suggested_net_refund'):,.2f}")
+
+    # C. Tenant Self-Service: Submit Notice to Vacate
+    notice_vacate_date = str(date.today() + timedelta(days=30))
+    notice_payload = {
+        "planned_vacate_date": notice_vacate_date,
+        "reason": "Relocating for new job offer in Whitefield",
+        "refund_upi_or_bank": "priya.patel@okhdfcbank",
+        "forwarding_address": "#101, Prestige Tech Park, Bengaluru",
+    }
+    status, notice_res = request(f"{BACKEND_BASE}/tenant/notice-to-vacate", method="POST", data=notice_payload, headers=tenant_headers)
+    assert status in (200, 201), f"Submit notice to vacate failed: {notice_res}"
+    settle_id = notice_res.get("settlement_id")
+    settle_num = notice_res.get("settlement_number")
+    assert settle_id is not None
+    assert settle_num.startswith("CLR-")
+    print(f"  [PASS] Resident Submitted Notice to Vacate: Clearance #{settle_num} created (Status: {notice_res.get('status')})")
+
+    # D. Resident checks settlement status via Tenant Portal
+    status, t_settle = request(f"{BACKEND_BASE}/tenant/settlement", headers=tenant_headers)
+    assert status == 200, f"Tenant settlement fetch failed: {t_settle}"
+    assert t_settle.get("has_settlement") is True
+    assert t_settle.get("settlement_number") == settle_num
+    print(f"  [PASS] Verified Resident Settlement Desk: Reference {settle_num} active in resident portal")
+
+    # E. Admin updates room handover inspection & applies deductions
+    admin_update_payload = {
+        "keys_returned": True,
+        "room_inspection_passed": True,
+        "inspection_notes": "Room painted and keys surrendered. Minor wall scuff marks cleaned.",
+        "unpaid_rent_deduction": 0.0,
+        "utility_charges_deduction": 250.0,
+        "damage_repair_deduction": 0.0,
+        "cleaning_charges_deduction": 350.0,
+        "other_deductions": 0.0,
+        "deduction_reasons": "Final electricity meter units adjustment + standard sanitization deep clean fee",
+        "status": "approved",
+        "refund_payment_mode": "UPI",
+        "refund_transaction_ref": "UPI/SETTLE/E2E-REFUND-8899",
+        "refund_paid_date": str(date.today()),
+        "tenant_bank_account": "priya.patel@okhdfcbank",
+        "cleared_by": "Accounts Desk",
+    }
+    status, updated_settle = request(f"{BACKEND_BASE}/settlements/{settle_id}", method="PUT", data=admin_update_payload, headers=auth_headers)
+    assert status == 200, f"Update settlement failed: {updated_settle}"
+    expected_net = round(deposit_held - 600.0, 2)
+    assert updated_settle.get("net_refund_amount") == expected_net
+    assert updated_settle.get("keys_returned") is True
+    print(f"  [PASS] Admin Audited Room & Computed Deductions: Net Refund Rs.{updated_settle.get('net_refund_amount'):,.2f} (Deductions: Rs.600.00)")
+
+    # F. Generate & verify authentic No-Dues Clearance Certificate with SHA-256 seal
+    status, admin_cert = request(f"{BACKEND_BASE}/settlements/{settle_id}/certificate", headers=auth_headers)
+    assert status == 200, f"Admin certificate failed: {admin_cert}"
+    admin_hash = admin_cert.get("certificate_verification_hash")
+    assert admin_hash and len(admin_hash) == 16
+    print(f"  [PASS] Admin Generated No-Dues Certificate: Digital Stamp [{admin_hash}] • Ref: {admin_cert.get('settlement_number')}")
+
+    # G. Resident downloads official No-Dues Certificate from Tenant Portal
+    status, tenant_cert = request(f"{BACKEND_BASE}/tenant/settlement/certificate", headers=tenant_headers)
+    assert status == 200, f"Tenant certificate failed: {tenant_cert}"
+    assert tenant_cert.get("certificate_verification_hash") == admin_hash
+    assert tenant_cert.get("net_refund_amount") == expected_net
+    print(f"  [PASS] Resident Retrieved Official Clearance Certificate with Verified SHA-256 Seal [{tenant_cert.get('certificate_verification_hash')}]")
+
+    # H. Mark settlement as fully refunded
+    status, final_settle = request(f"{BACKEND_BASE}/settlements/{settle_id}", method="PUT", data={"status": "refunded"}, headers=auth_headers)
+    assert status == 200, f"Mark refunded failed: {final_settle}"
+    assert final_settle.get("status") == "refunded"
+    print(f"  [PASS] Clearance #{settle_num} Finalized: Marked as Settled & Refunded (Resident Bed Liberated)")
+
+    # I. Clean up test settlement record
+    status, del_settle = request(f"{BACKEND_BASE}/settlements/{settle_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete settlement failed: {del_settle}"
+    print(f"  [PASS] Cleaned up Test Settlement Record #{settle_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 14 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 15 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

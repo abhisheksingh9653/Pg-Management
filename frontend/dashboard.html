@@ -219,6 +219,22 @@
             <span>Communications & Reminders</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-settlements-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-settlements"
+            type="button"
+            role="tab"
+            aria-controls="nav-settlements"
+            aria-selected="false"
+          >
+            <i class="bi bi-box-arrow-right fs-6 text-danger"></i>
+            <span>Move-Out & Settlements</span>
+            <span class="badge bg-danger rounded-pill ms-1 d-none" id="settlementsNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -1898,6 +1914,172 @@
                   </table>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 9: Move-Out Clearance & Security Deposit Settlements -->
+      <div
+        class="tab-pane fade"
+        id="nav-settlements"
+        role="tabpanel"
+        aria-labelledby="nav-settlements-tab"
+      >
+        <!-- Top Metrics Ribbon -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Settlements</span>
+                <div class="bg-primary-subtle text-primary p-2 rounded-3">
+                  <i class="bi bi-box-arrow-right fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-dark" id="settleStatTotal">0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Total clearance files</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Pending</span>
+                <div class="bg-warning-subtle text-warning p-2 rounded-3">
+                  <i class="bi bi-clock-history fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-warning" id="settleStatPending">0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Awaiting inspection</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Refunded Payouts</span>
+                <div class="bg-success-subtle text-success p-2 rounded-3">
+                  <i class="bi bi-cash-stack fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-success" id="settleStatRefunded">₹0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Net deposits refunded</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Deductions</span>
+                <div class="bg-danger-subtle text-danger p-2 rounded-3">
+                  <i class="bi bi-scissors fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-danger" id="settleStatDeductions">₹0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Dues & repair retained</span>
+            </div>
+          </div>
+          <div class="col-12 col-md-8 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-secondary small fw-semibold">Deposits in Escrow</span>
+                <div class="bg-info-subtle text-info p-2 rounded-3">
+                  <i class="bi bi-shield-lock-fill fs-6"></i>
+                </div>
+              </div>
+              <h4 class="fw-bold mb-0 text-info" id="settleStatActiveDeposits">₹0</h4>
+              <span class="text-muted" style="font-size: 0.72rem;">Total active resident security</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clearance Table & Action Bar -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
+          <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <h5 class="fw-bold text-dark mb-1">
+                <i class="bi bi-box-arrow-right text-danger me-2"></i>Move-Out Clearance & Security Deposit Settlements
+              </h5>
+              <p class="text-muted small mb-0">
+                Audit room handover inspections, automatically deduct unpaid rent dues, record UPI deposit refunds, and print verified No-Dues Certificates.
+              </p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="refreshSettlementsBtn" title="Refresh settlements">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+              </button>
+              <button class="btn btn-danger btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-2" id="openCreateSettlementBtn">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>Initiate Move-Out Clearance</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card-body p-3">
+            <!-- Filter Bar -->
+            <div class="row g-2 mb-3">
+              <div class="col-md-4 col-lg-3">
+                <select class="form-select form-select-sm" id="settlementsPgFilter">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+              <div class="col-md-3 col-lg-3">
+                <select class="form-select form-select-sm" id="settlementsStatusFilter">
+                  <option value="">All Clearance Statuses</option>
+                  <option value="pending">Pending Inspection</option>
+                  <option value="under_inspection">Under Inspection</option>
+                  <option value="approved">Approved</option>
+                  <option value="refunded">Refunded / Settled</option>
+                  <option value="forfeited">Forfeited</option>
+                </select>
+              </div>
+              <div class="col-md-5 col-lg-6">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                  <input
+                    type="text"
+                    class="form-control border-start-0"
+                    id="settlementsSearchInput"
+                    placeholder="Search by clearance ref (CLR-), resident name, phone, room, or UTR..."
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Table of Settlements -->
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                  <tr>
+                    <th style="min-width: 140px;">Clearance Ref & Date</th>
+                    <th style="min-width: 160px;">Resident Name & Mobile</th>
+                    <th style="min-width: 150px;">Property & Bed</th>
+                    <th style="min-width: 120px;">Room Handover</th>
+                    <th class="text-end" style="min-width: 120px;">Deposit & Deductions</th>
+                    <th class="text-end" style="min-width: 120px;">Net Refund</th>
+                    <th class="text-center" style="min-width: 130px;">Status</th>
+                    <th class="text-end" style="min-width: 120px;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="settlementsTableBody">
+                  <!-- Populated dynamically by settlements.js -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Loading State -->
+            <div id="settlementsLoadingState" class="text-center py-5 d-none">
+              <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading settlements...</span>
+              </div>
+              <p class="text-muted small mt-2">Loading move-out clearance records...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="settlementsEmptyState" class="text-center py-5 d-none">
+              <div class="text-muted mb-2"><i class="bi bi-box-arrow-right fs-1 text-secondary opacity-50"></i></div>
+              <h6 class="fw-semibold text-secondary">No Move-Out Clearances Found</h6>
+              <p class="text-muted small mb-3">Initiate a clearance workflow when a tenant gives notice to vacate.</p>
+              <button class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="SettlementsManager.openCreateModal()">
+                <i class="bi bi-plus-circle me-1"></i>New Clearance
+              </button>
             </div>
           </div>
         </div>
@@ -4514,6 +4696,542 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODALS: Move-Out Clearance & Security Deposit Settlement Desk   -->
+  <!-- ============================================================== -->
+
+  <!-- 1. Create Move-Out Clearance Modal -->
+  <div class="modal fade" id="createSettlementModal" tabindex="-1" aria-labelledby="createSettlementModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <form id="createSettlementForm" autocomplete="off">
+          <div class="modal-header bg-danger text-white">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-box-arrow-right fs-5"></i>
+              <h5 class="modal-title fw-bold mb-0" id="createSettlementModalLabel">Initiate Move-Out Clearance & Settlement</h5>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div id="createSettlementAlert" class="alert alert-danger small d-none mb-3"></div>
+
+            <!-- Step 1: Select Resident -->
+            <div class="mb-3">
+              <label for="settlementResidentSelect" class="form-label small fw-bold">Select Resident to Vacate / Settle <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" id="settlementResidentSelect" required>
+                <option value="">-- Choose a Resident --</option>
+              </select>
+            </div>
+
+            <!-- Loading Spinner for Candidate -->
+            <div id="candidateLoadingSpinner" class="text-center py-2 d-none">
+              <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+              <span class="small text-muted ms-2">Calculating resident tenure and outstanding dues...</span>
+            </div>
+
+            <!-- Candidate Preview Card -->
+            <div id="candidateInfoCard" class="card bg-light border-0 rounded-3 p-3 mb-3 d-none">
+              <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                  <div class="fw-bold text-dark" id="candidateCardName">-</div>
+                  <div class="small text-muted" id="candidateCardRoom">-</div>
+                </div>
+                <div class="col-md-3 text-md-end">
+                  <div class="small text-secondary">Security Deposit:</div>
+                  <div class="fw-bold text-success fs-6" id="candidateCardDeposit">₹0</div>
+                </div>
+                <div class="col-md-3 text-md-end">
+                  <div class="small text-secondary">Pending Rent Dues:</div>
+                  <div class="fw-bold text-danger fs-6" id="candidateCardPendingRent">₹0</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dates & Handover -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="settleVacateDate" class="form-label small fw-bold">Actual Vacate / Check-out Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="settleVacateDate" required />
+              </div>
+              <div class="col-md-6">
+                <label for="settleNoticeDate" class="form-label small fw-semibold">Notice Given Date</label>
+                <input type="date" class="form-control form-control-sm" id="settleNoticeDate" />
+              </div>
+            </div>
+
+            <!-- Room Handover Inspection -->
+            <div class="card border rounded-3 p-3 mb-3">
+              <h6 class="fw-bold small text-dark mb-2"><i class="bi bi-clipboard-check text-primary me-2"></i>Physical Room Handover Inspection</h6>
+              <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="settleKeysReturned" checked />
+                    <label class="form-check-label small fw-semibold" for="settleKeysReturned">All Room & Cupboard Keys Handed Over</label>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="settleInspectionPassed" checked />
+                    <label class="form-check-label small fw-semibold" for="settleInspectionPassed">Room & Fixtures In Acceptable Order</label>
+                  </div>
+                </div>
+              </div>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <input type="text" class="form-control form-control-sm" id="settleInventoryChecklist" placeholder="Inventory: Fan: OK, Geyser: OK, AC Remote: OK, Mattress: OK" />
+                </div>
+                <div class="col-md-6">
+                  <input type="text" class="form-control form-control-sm" id="settleInspectionNotes" placeholder="Inspection remarks or damages observed (optional)" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Financial Deductions Calculation -->
+            <div class="card border rounded-3 p-3 mb-3">
+              <h6 class="fw-bold small text-dark mb-2"><i class="bi bi-calculator text-danger me-2"></i>Security Deposit & Deductions Calculator</h6>
+              <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Security Deposit Held (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm bg-light fw-bold text-success" id="settleDepositHeld" value="0" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Unpaid Rent Deduction (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm text-danger" id="settleUnpaidRent" value="0" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Utility / Electricity Share (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="settleUtilityCharges" value="0" />
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Damage / Repair Charges (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="settleDamageCharges" value="0" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Deep Cleaning Fee (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="settleCleaningCharges" value="0" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Other Adjustments (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="settleOtherDeductions" value="0" />
+                </div>
+              </div>
+              <div class="mb-2">
+                <input type="text" class="form-control form-control-sm" id="settleDeductionReasons" placeholder="Itemized deduction explanation notes..." />
+              </div>
+
+              <!-- Live Net Refund Result -->
+              <div class="p-3 bg-light rounded-3 d-flex align-items-center justify-content-between mt-2">
+                <div>
+                  <span class="text-secondary small">Total Deductions:</span>
+                  <div class="fw-bold text-danger" id="settleTotalDeductionsDisplay">₹0.00</div>
+                </div>
+                <div class="text-end">
+                  <span class="text-secondary small fw-bold">FINAL NET REFUND PAYABLE:</span>
+                  <div class="fw-bold text-success fs-5" id="settleNetRefundDisplay">₹0.00</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payout & Bank Info -->
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label for="settleStatusSelect" class="form-label small fw-bold">Settlement Status</label>
+                <select class="form-select form-select-sm" id="settleStatusSelect">
+                  <option value="pending">Pending Inspection</option>
+                  <option value="under_inspection">Under Inspection</option>
+                  <option value="approved">Approved</option>
+                  <option value="refunded" selected>Refunded (Disbursed)</option>
+                  <option value="forfeited">Forfeited</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="settlePaymentMode" class="form-label small fw-semibold">Refund Payment Mode</label>
+                <select class="form-select form-select-sm" id="settlePaymentMode">
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer (NEFT/IMPS)</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="settleTransactionRef" class="form-label small fw-semibold">UTR / Txn Ref No.</label>
+                <input type="text" class="form-control form-control-sm" id="settleTransactionRef" placeholder="e.g. UTR123456789" />
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label for="settlePaidDate" class="form-label small fw-semibold">Refund Payout Date</label>
+                <input type="date" class="form-control form-control-sm" id="settlePaidDate" />
+              </div>
+              <div class="col-md-4">
+                <label for="settleBankAccount" class="form-label small fw-semibold">Tenant Forwarding UPI / Bank</label>
+                <input type="text" class="form-control form-control-sm" id="settleBankAccount" placeholder="e.g. tenant@okaxis" />
+              </div>
+              <div class="col-md-4">
+                <label for="settleForwardingAddress" class="form-label small fw-semibold">Forwarding Address / City</label>
+                <input type="text" class="form-control form-control-sm" id="settleForwardingAddress" placeholder="e.g. Pune, Maharashtra" />
+              </div>
+            </div>
+
+            <!-- Automatic bed liberation checkbox -->
+            <div class="form-check form-switch p-2 bg-warning-subtle rounded-3">
+              <input class="form-check-input ms-0 me-2" type="checkbox" id="settleAutoVacate" checked />
+              <label class="form-check-label small fw-bold text-dark" for="settleAutoVacate">
+                Automatically mark resident as "Vacated" and liberate their bed in room matrix
+              </label>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold shadow-sm" id="submitCreateSettlementBtn">
+              <i class="bi bi-check2-circle me-1"></i>Finalize Clearance & Settlement
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Edit Move-Out Settlement Modal -->
+  <div class="modal fade" id="editSettlementModal" tabindex="-1" aria-labelledby="editSettlementModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <form id="editSettlementForm" autocomplete="off">
+          <input type="hidden" id="editSettleId" />
+          <div class="modal-header bg-dark text-white">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-pencil-square fs-5"></i>
+              <h5 class="modal-title fw-bold mb-0" id="editSettlementModalLabel">
+                Update Settlement: <span id="editSettleNumber" class="font-monospace text-warning">CLR-</span>
+              </h5>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div id="editSettlementAlert" class="alert alert-danger small d-none mb-3"></div>
+
+            <div class="alert alert-light border small d-flex justify-content-between align-items-center py-2 px-3 mb-3">
+              <div>
+                <span class="text-secondary">Resident:</span>
+                <span class="fw-bold text-dark ms-1" id="editSettleResident">-</span>
+              </div>
+              <div>
+                <span class="text-secondary">Deposit Held:</span>
+                <span class="fw-bold text-success ms-1" id="editSettleDepositDisplay">₹0</span>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="editSettleVacateDate" class="form-label small fw-bold">Vacate Date</label>
+                <input type="date" class="form-control form-control-sm" id="editSettleVacateDate" required />
+              </div>
+              <div class="col-md-3">
+                <div class="form-check form-switch pt-4">
+                  <input class="form-check-input" type="checkbox" id="editSettleKeysReturned" />
+                  <label class="form-check-label small fw-semibold" for="editSettleKeysReturned">Keys Returned</label>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-check form-switch pt-4">
+                  <input class="form-check-input" type="checkbox" id="editSettleInspectionPassed" />
+                  <label class="form-check-label small fw-semibold" for="editSettleInspectionPassed">Inspection Passed</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Inventory Checklist</label>
+                <input type="text" class="form-control form-control-sm" id="editSettleInventoryChecklist" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Inspection Remarks</label>
+                <input type="text" class="form-control form-control-sm" id="editSettleInspectionNotes" />
+              </div>
+            </div>
+
+            <!-- Deductions Update -->
+            <div class="card border rounded-3 p-3 mb-3">
+              <h6 class="fw-bold small text-dark mb-2">Adjust Deductions</h6>
+              <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Unpaid Rent (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="editSettleUnpaidRent" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Utility Charges (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="editSettleUtilityCharges" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Damage / Repair (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="editSettleDamageCharges" />
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Deep Cleaning (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="editSettleCleaningCharges" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Other (₹)</label>
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="editSettleOtherDeductions" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Deductions Note</label>
+                  <input type="text" class="form-control form-control-sm" id="editSettleDeductionReasons" />
+                </div>
+              </div>
+              <div class="p-2 bg-light rounded text-end">
+                <span class="text-secondary small fw-bold">Calculated Net Refund:</span>
+                <span class="fw-bold text-success fs-6 ms-2" id="editSettleNetRefundDisplay">₹0.00</span>
+              </div>
+            </div>
+
+            <!-- Status & Payout Updates -->
+            <div class="row g-2 mb-2">
+              <div class="col-md-4">
+                <label for="editSettleStatusSelect" class="form-label small fw-bold">Clearance Status</label>
+                <select class="form-select form-select-sm" id="editSettleStatusSelect">
+                  <option value="pending">Pending Inspection</option>
+                  <option value="under_inspection">Under Inspection</option>
+                  <option value="approved">Approved</option>
+                  <option value="refunded">Refunded</option>
+                  <option value="forfeited">Forfeited</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="editSettlePaymentMode" class="form-label small fw-semibold">Payment Mode</label>
+                <select class="form-select form-select-sm" id="editSettlePaymentMode">
+                  <option value="">None / Pending</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="editSettleTransactionRef" class="form-label small fw-semibold">UTR / Txn Ref</label>
+                <input type="text" class="form-control form-control-sm" id="editSettleTransactionRef" />
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label for="editSettlePaidDate" class="form-label small fw-semibold">Payout Date</label>
+                <input type="date" class="form-control form-control-sm" id="editSettlePaidDate" />
+              </div>
+              <div class="col-md-4">
+                <label for="editSettleBankAccount" class="form-label small fw-semibold">Tenant Forwarding UPI</label>
+                <input type="text" class="form-control form-control-sm" id="editSettleBankAccount" />
+              </div>
+              <div class="col-md-4">
+                <label for="editSettleForwardingAddress" class="form-label small fw-semibold">Forwarding Address</label>
+                <input type="text" class="form-control form-control-sm" id="editSettleForwardingAddress" />
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="submitEditSettlementBtn">
+              <i class="bi bi-save me-1"></i>Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Printable No-Dues Clearance Certificate Modal -->
+  <div class="modal fade" id="certificateModal" tabindex="-1" aria-labelledby="certificateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-dark text-white d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-award-fill text-warning fs-5"></i>
+            <h5 class="modal-title fw-bold mb-0" id="certificateModalLabel">No-Dues Clearance Certificate & Deposit Refund</h5>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-warning btn-sm fw-semibold" id="printCertificateBtn">
+              <i class="bi bi-printer-fill me-1"></i>Print Certificate
+            </button>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+        </div>
+
+        <div class="modal-body p-4 bg-light">
+          <!-- The Certificate Document Paper -->
+          <div class="certificate-paper mx-auto" style="max-width: 760px;">
+            <!-- Header Banner -->
+            <div class="certificate-header-banner d-flex justify-content-between align-items-start">
+              <div>
+                <span class="badge bg-dark text-uppercase letter-spacing-1 mb-2 px-3 py-1">Official Document</span>
+                <h3 class="fw-bold mb-1 text-dark" id="certPgName">PG Residency</h3>
+                <div class="text-secondary small" id="certPgAddress">123 PG Lane, Bangalore</div>
+                <div class="text-secondary small">Contact: <span id="certPgContact">9876543210</span> | Manager: <span id="certLandlord">Admin</span></div>
+              </div>
+              <div class="text-end">
+                <div class="certificate-seal mb-2">
+                  CLEARANCE<br/>VERIFIED
+                </div>
+                <div class="small fw-bold text-dark font-monospace" id="certSettlementNo">CLR-202610-0001</div>
+                <div class="text-muted small">Date: <span id="certIssueDate">-</span></div>
+              </div>
+            </div>
+
+            <!-- Title -->
+            <div class="text-center my-4">
+              <h4 class="fw-bold text-uppercase text-dark tracking-wider mb-1" style="letter-spacing: 1px;">No-Dues Clearance & Settlement Certificate</h4>
+              <p class="text-muted small mb-0">This document certifies the successful completion of resident check-out, room inspection, and financial deposit settlement.</p>
+            </div>
+
+            <!-- Resident & Room Profile Grid -->
+            <div class="card border rounded-3 p-3 bg-light mb-4">
+              <div class="row g-3">
+                <div class="col-6 col-md-3">
+                  <div class="text-secondary small">Resident Name:</div>
+                  <div class="fw-bold text-dark" id="certResidentName">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="text-secondary small">Mobile Number:</div>
+                  <div class="fw-semibold text-dark" id="certResidentPhone">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="text-secondary small">Room & Bed:</div>
+                  <div class="fw-semibold text-dark" id="certRoomBed">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="text-secondary small">Stay Duration:</div>
+                  <div class="fw-semibold text-dark small" id="certStayDuration">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Physical Inspection Statement -->
+            <div class="mb-4">
+              <h6 class="fw-bold small text-uppercase text-secondary mb-2">1. Room Inspection & Physical Handover</h6>
+              <div class="p-2 border rounded bg-white small">
+                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                <span id="certInspectionRemarks">Room handover verified, keys surrendered, and electrical appliances audited in good working condition.</span>
+              </div>
+            </div>
+
+            <!-- Itemized Financial Breakdown Table -->
+            <div class="mb-4">
+              <h6 class="fw-bold small text-uppercase text-secondary mb-2">2. Security Deposit Settlement Statement</h6>
+              <table class="table table-bordered table-sm clearance-table mb-0">
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th class="text-end" style="width: 150px;">Credit (Held)</th>
+                    <th class="text-end" style="width: 150px;">Debit (Deduction)</th>
+                  </tr>
+                </thead>
+                <tbody class="small">
+                  <tr>
+                    <td class="fw-medium">Original Security Deposit in Escrow</td>
+                    <td class="text-end text-success fw-bold" id="certDepositHeld">₹0.00</td>
+                    <td class="text-end text-muted">-</td>
+                  </tr>
+                  <tr>
+                    <td>Outstanding Rent Dues Deduction</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certUnpaidRent">₹0.00</td>
+                  </tr>
+                  <tr>
+                    <td>Utility & Electricity Meter Share</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certUtilityCharges">₹0.00</td>
+                  </tr>
+                  <tr>
+                    <td>Room Damage & Repair Charges</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certDamageCharges">₹0.00</td>
+                  </tr>
+                  <tr>
+                    <td>Deep Cleaning & Sanitization Fee</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certCleaningCharges">₹0.00</td>
+                  </tr>
+                  <tr>
+                    <td>Other Adjustments</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certOtherDeductions">₹0.00</td>
+                  </tr>
+                  <tr class="table-light fw-bold">
+                    <td>TOTAL DEDUCTIONS</td>
+                    <td class="text-end text-muted">-</td>
+                    <td class="text-end text-danger" id="certTotalDeductions">₹0.00</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- Net Refund Highlight Box -->
+              <div class="clearance-total-box mt-3 d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="text-uppercase small text-secondary fw-bold">Net Deposit Refund Disbursed:</div>
+                  <div class="small text-muted">Mode: <span class="fw-semibold text-dark" id="certPayoutMode">UPI</span> | Ref / UTR: <span class="font-monospace text-dark" id="certTxnRef">-</span></div>
+                </div>
+                <div class="text-end">
+                  <div class="h3 fw-bold text-success mb-0" id="certNetRefund">₹0.00</div>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" id="certStatusBadge">REFUNDED</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Signatures & Verification Seal -->
+            <div class="row pt-4 mt-4 border-top g-3 align-items-end">
+              <div class="col-6">
+                <div class="small text-muted mb-1">Cryptographic Digital Verification Stamp:</div>
+                <span class="verification-hash-stamp" id="certHash">8A9F4B3C2D1E0F5A</span>
+              </div>
+              <div class="col-6 text-end">
+                <div class="small fw-bold text-dark">Authorized Management Signature</div>
+                <div class="text-muted small">PG Operations & Accounts Department</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print / Save as PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Delete Settlement Confirmation Modal -->
+  <div class="modal fade" id="deleteSettlementModal" tabindex="-1" aria-labelledby="deleteSettlementModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow">
+        <input type="hidden" id="deleteSettleId" />
+        <div class="modal-header bg-danger text-white">
+          <h6 class="modal-title fw-bold" id="deleteSettlementModalLabel"><i class="bi bi-trash me-2"></i>Delete Settlement Record</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3 text-center">
+          <p class="small text-muted mb-2">Are you sure you want to permanently delete clearance record:</p>
+          <h6 class="fw-bold font-monospace text-dark" id="deleteSettleNumberDisplay">-</h6>
+          <p class="text-danger small mb-0">This will remove historical settlement audit data.</p>
+        </div>
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteSettlementBtn">Confirm Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -4531,6 +5249,7 @@
   <script src="js/expenses.js"></script>
   <script src="js/rooms.js"></script>
   <script src="js/communications.js"></script>
+  <script src="js/settlements.js"></script>
   
   <script>
     // Enforce authentication gate

@@ -18,6 +18,8 @@ const TenantPortal = {
     const receiptModalEl = document.getElementById("tenantReceiptModal");
     const lodgeModalEl = document.getElementById("tenantLodgeComplaintModal");
     const pinModalEl = document.getElementById("tenantChangePinModal");
+    const noticeModalEl = document.getElementById("tenantNoticeToVacateModal");
+    const certModalEl = document.getElementById("tenantCertModal");
 
     if (upiModalEl && window.bootstrap) {
       this.modals.upi = new bootstrap.Modal(upiModalEl);
@@ -30,6 +32,12 @@ const TenantPortal = {
     }
     if (pinModalEl && window.bootstrap) {
       this.modals.pin = new bootstrap.Modal(pinModalEl);
+    }
+    if (noticeModalEl && window.bootstrap) {
+      this.modals.notice = new bootstrap.Modal(noticeModalEl);
+    }
+    if (certModalEl && window.bootstrap) {
+      this.modals.cert = new bootstrap.Modal(certModalEl);
     }
 
     this.bindEvents();
@@ -59,6 +67,12 @@ const TenantPortal = {
     const pinForm = document.getElementById("tenantChangePinForm");
     if (pinForm) {
       pinForm.addEventListener("submit", (e) => this.handleChangePin(e));
+    }
+
+    // Notice to Vacate Form Submit
+    const noticeForm = document.getElementById("tenantNoticeForm");
+    if (noticeForm) {
+      noticeForm.addEventListener("submit", (e) => this.handleSubmitNotice(e));
     }
   },
 
@@ -210,6 +224,7 @@ const TenantPortal = {
       this.loadPayments(),
       this.loadNotices(),
       this.loadComplaints(),
+      this.loadSettlement(),
     ]);
   },
 
@@ -648,6 +663,355 @@ const TenantPortal = {
       }
     } finally {
       if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  onNoticeReasonChange(val) {
+    const customReason = document.getElementById("tenantNoticeReason");
+    if (!customReason) return;
+    if (val === "Other") {
+      customReason.classList.remove("d-none");
+      customReason.focus();
+    } else {
+      customReason.classList.add("d-none");
+    }
+  },
+
+  openNoticeModal() {
+    const vacateInput = document.getElementById("tenantNoticeVacateDate");
+    const alertBox = document.getElementById("tenantNoticeAlert");
+    const submitBtn = document.getElementById("tenantNoticeSubmitBtn");
+
+    if (alertBox) alertBox.classList.add("d-none");
+    if (submitBtn) submitBtn.disabled = false;
+
+    // Default vacate date: 30 days from today
+    const now = new Date();
+    const plus30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const dateStr = plus30.toISOString().split("T")[0];
+    const todayStr = now.toISOString().split("T")[0];
+
+    if (vacateInput) {
+      vacateInput.min = todayStr;
+      vacateInput.value = dateStr;
+    }
+
+    if (this.modals.notice) {
+      this.modals.notice.show();
+    }
+  },
+
+  async handleSubmitNotice(e) {
+    e.preventDefault();
+    const alertBox = document.getElementById("tenantNoticeAlert");
+    const spinner = document.getElementById("tenantNoticeSpinner");
+    const submitBtn = document.getElementById("tenantNoticeSubmitBtn");
+
+    const vacateDate = document.getElementById("tenantNoticeVacateDate").value;
+    const upiOrBank = document.getElementById("tenantNoticeUpiOrBank").value.trim();
+    const forwardingAddr = document.getElementById("tenantNoticeForwardingAddress").value.trim();
+    const reasonSelect = document.getElementById("tenantNoticeReasonSelect").value;
+    const reasonCustom = document.getElementById("tenantNoticeReason").value.trim();
+    const finalReason = reasonSelect === "Other" && reasonCustom ? reasonCustom : reasonSelect;
+
+    if (!vacateDate) {
+      if (alertBox) {
+        alertBox.textContent = "Please select your planned departure date.";
+        alertBox.classList.remove("d-none");
+      }
+      return;
+    }
+
+    if (alertBox) alertBox.classList.add("d-none");
+    if (spinner) spinner.classList.remove("d-none");
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const payload = {
+        planned_vacate_date: vacateDate,
+        refund_upi_or_bank: upiOrBank || null,
+        forwarding_address: forwardingAddr || null,
+        reason: finalReason || null,
+      };
+
+      const res = await this.apiRequest("/tenant/notice-to-vacate", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      this.showToast(res.message || "Notice to vacate submitted successfully!", "success");
+      if (this.modals.notice) this.modals.notice.hide();
+      document.getElementById("tenantNoticeForm").reset();
+      await this.loadSettlement();
+    } catch (err) {
+      if (alertBox) {
+        alertBox.textContent = err.message || "Failed to submit notice to vacate.";
+        alertBox.classList.remove("d-none");
+      }
+    } finally {
+      if (spinner) spinner.classList.add("d-none");
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  async loadSettlement() {
+    try {
+      const data = await this.apiRequest("/tenant/settlement");
+      const depositHeld = data.security_deposit_held !== undefined ? data.security_deposit_held : 0;
+
+      const depositHeldEl = document.getElementById("tenantClearanceDepositHeld");
+      if (depositHeldEl) {
+        depositHeldEl.textContent = `₹${Number(depositHeld).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+      }
+
+      const activeCard = document.getElementById("tenantSettlementActiveCard");
+      const emptyCard = document.getElementById("tenantSettlementEmptyNotice");
+      const badge = document.getElementById("tenantClearanceStatusBadge");
+      const noticeActionBtn = document.getElementById("tenantOpenNoticeBtn");
+
+      if (data.has_settlement) {
+        if (activeCard) activeCard.classList.remove("d-none");
+        if (emptyCard) emptyCard.classList.add("d-none");
+        if (noticeActionBtn) noticeActionBtn.classList.add("d-none");
+
+        // Format status badge
+        const sStatus = (data.status || "pending").toLowerCase();
+        let badgeClass = "bg-warning text-dark";
+        let badgeLabel = "Notice Under Review";
+
+        if (sStatus === "under_inspection") {
+          badgeClass = "bg-info text-dark";
+          badgeLabel = "Room Inspection in Progress";
+        } else if (sStatus === "approved") {
+          badgeClass = "bg-primary text-white";
+          badgeLabel = "Clearance Approved (Payout Pending)";
+        } else if (sStatus === "refunded") {
+          badgeClass = "bg-success text-white";
+          badgeLabel = "Settled & Refunded";
+        } else if (sStatus === "rejected") {
+          badgeClass = "bg-danger text-white";
+          badgeLabel = "Clearance On Hold";
+        }
+
+        if (badge) {
+          badge.className = `badge ${badgeClass}`;
+          badge.textContent = badgeLabel;
+        }
+
+        // Fill settlement details
+        const refEl = document.getElementById("tenantSettlementRef");
+        const vacateEl = document.getElementById("tenantSettlementVacateDate");
+        const keysEl = document.getElementById("tenantSettlementKeys");
+        const inspectEl = document.getElementById("tenantSettlementInspection");
+
+        if (refEl) refEl.textContent = data.settlement_number || "-";
+        if (vacateEl) vacateEl.textContent = this.formatDate(data.vacate_date);
+        if (keysEl) {
+          keysEl.textContent = data.keys_returned ? "Surrendered (Yes)" : "Pending Handover";
+          keysEl.className = `badge ${data.keys_returned ? "bg-success-subtle text-success border border-success-subtle" : "bg-warning-subtle text-warning border border-warning-subtle"}`;
+        }
+        if (inspectEl) {
+          inspectEl.textContent = data.room_inspection_passed ? "Passed / Clean" : "Pending Inspection";
+          inspectEl.className = `badge ${data.room_inspection_passed ? "bg-success-subtle text-success border border-success-subtle" : "bg-warning-subtle text-warning border border-warning-subtle"}`;
+        }
+
+        // Financial figures
+        const dispDeposit = document.getElementById("tenantSettleDepositDisplay");
+        const dispRent = document.getElementById("tenantSettleRentDeduction");
+        const dispUtility = document.getElementById("tenantSettleUtilityDeduction");
+        const dispDamage = document.getElementById("tenantSettleDamageDeduction");
+        const dispCleaning = document.getElementById("tenantSettleCleaningDeduction");
+        const dispTotalDed = document.getElementById("tenantSettleTotalDeductions");
+        const dispNetRefund = document.getElementById("tenantSettleNetRefund");
+        const dispPayoutInfo = document.getElementById("tenantSettlePayoutInfo");
+
+        if (dispDeposit) dispDeposit.textContent = `₹${Number(data.security_deposit_held).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispRent) dispRent.textContent = `-₹${Number(data.unpaid_rent_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispUtility) dispUtility.textContent = `-₹${Number(data.utility_charges_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispDamage) dispDamage.textContent = `-₹${Number(data.damage_repair_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispCleaning) dispCleaning.textContent = `-₹${Number(data.cleaning_charges_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispTotalDed) dispTotalDed.textContent = `-₹${Number(data.total_deductions).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        if (dispNetRefund) dispNetRefund.textContent = `₹${Number(data.net_refund_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+
+        if (dispPayoutInfo) {
+          if (sStatus === "refunded") {
+            dispPayoutInfo.innerHTML = `<span class="text-success"><i class="bi bi-check-all me-1"></i>Refunded via ${this.escapeHtml(data.refund_payment_mode || "UPI")} on ${this.formatDate(data.refund_paid_date)} (Ref: <code>${this.escapeHtml(data.refund_transaction_ref || "-")}</code>)</span>`;
+          } else if (sStatus === "approved") {
+            dispPayoutInfo.innerHTML = `<span class="text-primary"><i class="bi bi-clock-history me-1"></i>Approved by accounts. Refund disbursement in progress.</span>`;
+          } else {
+            dispPayoutInfo.textContent = "Inspection and dues settlement in progress by landlord.";
+          }
+        }
+      } else {
+        if (activeCard) activeCard.classList.add("d-none");
+        if (emptyCard) emptyCard.classList.remove("d-none");
+        if (noticeActionBtn) noticeActionBtn.classList.remove("d-none");
+        if (badge) {
+          badge.className = "badge bg-secondary";
+          badge.textContent = "Active Tenancy";
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load tenant settlement:", err);
+    }
+  },
+
+  async openNoDuesModal() {
+    const container = document.getElementById("tenantCertPaperContainer");
+    if (container) {
+      container.innerHTML = `
+        <div class="text-center py-5 text-muted">
+          <div class="spinner-border spinner-border-sm text-primary me-2"></div> Fetching official clearance certificate...
+        </div>
+      `;
+    }
+
+    if (this.modals.cert) {
+      this.modals.cert.show();
+    }
+
+    try {
+      const cert = await this.apiRequest("/tenant/settlement/certificate");
+      if (!container) return;
+
+      container.innerHTML = `
+        <div class="certificate-paper border rounded-4 p-4 p-md-5 bg-white shadow-sm position-relative">
+          <!-- Official Header -->
+          <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4 flex-wrap gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-building-check text-primary fs-3"></i>
+                <h4 class="fw-bold text-dark mb-0">${this.escapeHtml(cert.property_name)}</h4>
+              </div>
+              <div class="text-muted small">${this.escapeHtml(cert.property_address || "")}</div>
+              <div class="text-muted small">Landlord / Caretaker: ${this.escapeHtml(cert.landlord_name || "Management")} • Ph: ${this.escapeHtml(cert.property_contact || "-")}</div>
+            </div>
+            <div class="text-md-end">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6">
+                <i class="bi bi-shield-check me-1"></i> NO-DUES CLEARANCE CERTIFICATE
+              </span>
+              <div class="fw-bold font-monospace text-dark mt-2">Ref: ${this.escapeHtml(cert.settlement_number)}</div>
+              <div class="text-muted small">Issue Date: ${this.formatDate(cert.issue_date)}</div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <p class="text-muted small mb-0">
+              This document officially certifies that the below-named resident has surrendered keys, passed property handover inspection, and fully settled all accommodation dues and security deposit adjustments.
+            </p>
+          </div>
+
+          <!-- Resident & Room Profile Grid -->
+          <div class="card border rounded-3 p-3 bg-light mb-4">
+            <div class="row g-3">
+              <div class="col-6 col-md-3">
+                <div class="text-secondary small">Resident Name:</div>
+                <div class="fw-bold text-dark">${this.escapeHtml(cert.resident_name)}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-secondary small">Mobile Number:</div>
+                <div class="fw-semibold text-dark">${this.escapeHtml(cert.resident_phone)}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-secondary small">Room & Bed:</div>
+                <div class="fw-semibold text-dark">Room ${this.escapeHtml(cert.room_no || "-")} (Bed ${this.escapeHtml(cert.bed_no || "-")})</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-secondary small">Stay Duration:</div>
+                <div class="fw-semibold text-dark small">${this.escapeHtml(cert.stay_duration)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Physical Inspection Statement -->
+          <div class="mb-4">
+            <h6 class="fw-bold small text-uppercase text-secondary mb-2">1. Room Inspection & Handover Audit</h6>
+            <div class="p-3 border rounded-3 bg-white small d-flex align-items-center gap-2">
+              <i class="bi bi-check-circle-fill text-success fs-5"></i>
+              <span>${this.escapeHtml(cert.inspection_remarks || "Handover completed, room keys surrendered, and electrical appliances audited in good working order.")}</span>
+            </div>
+          </div>
+
+          <!-- Itemized Financial Breakdown Table -->
+          <div class="mb-4">
+            <h6 class="fw-bold small text-uppercase text-secondary mb-2">2. Security Deposit Settlement Statement</h6>
+            <table class="table table-bordered table-sm clearance-table mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Description</th>
+                  <th class="text-end" style="width: 150px;">Credit (Held)</th>
+                  <th class="text-end" style="width: 150px;">Debit (Deduction)</th>
+                </tr>
+              </thead>
+              <tbody class="small">
+                <tr>
+                  <td class="fw-medium">Original Security Deposit in Escrow</td>
+                  <td class="text-end text-success fw-bold">₹${Number(cert.security_deposit).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                  <td class="text-end text-muted">-</td>
+                </tr>
+                <tr>
+                  <td>Outstanding Rent Dues Deduction</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.unpaid_rent_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+                <tr>
+                  <td>Utility & Electricity Meter Share</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.utility_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+                <tr>
+                  <td>Room Damage & Repair Charges</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.damages_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+                <tr>
+                  <td>Deep Cleaning & Sanitization Fee</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.cleaning_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+                <tr>
+                  <td>Other Adjustments</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.other_deduction).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+                <tr class="table-light fw-bold">
+                  <td>TOTAL DEDUCTIONS</td>
+                  <td class="text-end text-muted">-</td>
+                  <td class="text-end text-danger">₹${Number(cert.total_deductions).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Net Refund Highlight Box -->
+            <div class="clearance-total-box mt-3 p-3 bg-light rounded-3 border d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <div class="text-uppercase small text-secondary fw-bold">Net Deposit Refund Disbursed:</div>
+                <div class="small text-muted">Mode: <span class="fw-semibold text-dark">${this.escapeHtml(cert.payout_mode || "UPI")}</span> | Ref / UTR: <span class="font-monospace text-dark">${this.escapeHtml(cert.transaction_ref || "-")}</span></div>
+              </div>
+              <div class="text-end">
+                <div class="h3 fw-bold text-success mb-0">₹${Number(cert.net_refund_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">${this.escapeHtml(cert.refund_status)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signatures & Verification Seal -->
+          <div class="row pt-4 mt-4 border-top g-3 align-items-end">
+            <div class="col-sm-6">
+              <div class="small text-muted mb-1">Cryptographic Digital Verification Stamp:</div>
+              <span class="verification-hash-stamp font-monospace px-2 py-1 bg-dark text-warning rounded small">${this.escapeHtml(cert.certificate_verification_hash)}</span>
+            </div>
+            <div class="col-sm-6 text-sm-end">
+              <div class="small fw-bold text-dark">Authorized Management Signature</div>
+              <div class="text-muted small">PG Operations & Accounts Department</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      if (container) {
+        container.innerHTML = `<div class="alert alert-danger py-4 text-center">${this.escapeHtml(err.message)}</div>`;
+      }
     }
   },
 

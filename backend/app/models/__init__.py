@@ -7,6 +7,7 @@ from app.models.notice import Notice
 from app.models.expense import Expense
 from app.models.room import Room
 from app.models.communication import CommunicationLog
+from app.models.settlement import Settlement
 
-__all__ = ["User", "PG", "Customer", "Payment", "Complaint", "Notice", "Expense", "Room", "CommunicationLog"]
+__all__ = ["User", "PG", "Customer", "Payment", "Complaint", "Notice", "Expense", "Room", "CommunicationLog", "Settlement"]
 

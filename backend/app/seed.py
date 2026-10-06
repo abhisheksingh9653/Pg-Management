@@ -9,6 +9,7 @@ from app.models.payment import Payment
 from app.models.pg import PG
 from app.models.room import Room
 from app.models.communication import CommunicationLog
+from app.models.settlement import Settlement
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -581,7 +582,66 @@ def seed_sample_data(db: Session, admin_user: User):
         db.add_all(sample_comms)
         db.commit()
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, and communications seeded successfully!")
+        # Seed realistic Move-Out Clearance & Security Deposit Settlement records
+        print("[SEED] Creating sample move-out clearance and deposit settlement records...")
+        sample_settlements = [
+            # 1. Fully settled & refunded - Ananya Iyer (Vacated)
+            Settlement(
+                user_id=admin_user.id,
+                pg_id=pg1.id,
+                customer_id=customers[5].id,
+                settlement_number=f"CLR-{month_clean}-0001",
+                status="refunded",
+                notice_date=today - timedelta(days=40),
+                vacate_date=today - timedelta(days=10),
+                keys_returned=True,
+                room_inspection_passed=True,
+                inspection_notes="Room inspected: No damages found, all electrical fixtures intact, key handed over.",
+                inventory_checklist="Keys: OK; Fan: OK; Geyser: OK; AC Remote: OK; Cupboard: OK",
+                security_deposit_held=15000.0,
+                unpaid_rent_deduction=0.0,
+                utility_charges_deduction=400.0,
+                damage_repair_deduction=0.0,
+                cleaning_charges_deduction=600.0,
+                other_deductions=0.0,
+                deduction_reasons="Final month utility electricity adjustment (₹400) and deep cleaning sanitization fee (₹600)",
+                net_refund_amount=14000.0,
+                refund_payment_mode="UPI",
+                refund_transaction_ref="UPI/20260926/AXIS8839210",
+                refund_paid_date=today - timedelta(days=9),
+                tenant_bank_account="ananya.iyer@okhdfcbank",
+                tenant_forwarding_address="Flat 402, Green Meadows, Chennai, Tamil Nadu",
+                cleared_by="admin",
+            ),
+            # 2. In-Progress Clearance / Under Inspection - Priya Patel
+            Settlement(
+                user_id=admin_user.id,
+                pg_id=pg1.id,
+                customer_id=customers[1].id,
+                settlement_number=f"CLR-{month_clean}-0002",
+                status="under_inspection",
+                notice_date=today - timedelta(days=5),
+                vacate_date=today + timedelta(days=25),
+                keys_returned=False,
+                room_inspection_passed=False,
+                inspection_notes="Notice received: Relocating to new branch. Scheduled physical handover on vacate date.",
+                inventory_checklist="Pending Handover Inspection",
+                security_deposit_held=10000.0,
+                unpaid_rent_deduction=0.0,
+                utility_charges_deduction=0.0,
+                damage_repair_deduction=0.0,
+                cleaning_charges_deduction=0.0,
+                other_deductions=0.0,
+                net_refund_amount=10000.0,
+                tenant_bank_account="priya.patel@icici",
+                tenant_forwarding_address="Indiranagar, Bengaluru, Karnataka",
+                cleared_by="admin",
+            ),
+        ]
+        db.add_all(sample_settlements)
+        db.commit()
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, and settlements seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

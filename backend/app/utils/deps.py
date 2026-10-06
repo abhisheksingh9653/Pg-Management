@@ -94,10 +94,10 @@ def get_current_tenant(
     if tenant is None:
         raise credentials_exception
 
-    if tenant.status != "active":
+    if tenant.status not in ("active", "vacated"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Resident record is no longer active",
+            detail="Resident record is inactive or closed.",
         )
 
     return tenant
