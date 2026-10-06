@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js"]
+    pages = ["login.html", "dashboard.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -193,8 +193,48 @@ def main():
     assert status == 200, f"Delete complaint failed: {del_resp}"
     print(f"  [PASS] Cleaned up Test Maintenance Ticket #{created_id}")
 
+    # 10. Digital Notice Board & Announcements
+    print("\n[STEP 10] Verifying Digital Notice Board & Announcements...")
+    status, notices = request(f"{BACKEND_BASE}/notices", headers=auth_headers)
+    assert status == 200, f"Fetch notices failed: {notices}"
+    assert len(notices) >= 3, f"Expected at least 3 seeded notices, found {len(notices)}"
+    print(f"  [PASS] Total Published Announcements: {len(notices)}")
+    for n in notices[:3]:
+        pin_tag = "[PINNED]" if n.get("is_pinned") else "[NORMAL]"
+        print(f"    - {pin_tag} #{n.get('id')} [{n.get('category')} / {n.get('priority')}] {n.get('title')} -> PG: {n.get('pg_name')}")
+
+    # Test Notice Creation, Pinning, and Deletion
+    new_notice = {
+        "pg_id": pgs[0].get("id"),
+        "title": "E2E Test - High-Speed Fiber Internet Upgrade",
+        "message": "ISP technician will perform router firmware upgrades between 2:00 PM and 3:30 PM.",
+        "category": "Maintenance",
+        "priority": "Important",
+        "is_pinned": True,
+    }
+    status, created_notice = request(f"{BACKEND_BASE}/notices", method="POST", data=new_notice, headers=auth_headers)
+    assert status == 201, f"Create notice failed: {created_notice}"
+    notice_id = created_notice.get("id")
+    assert created_notice.get("is_pinned") is True, "Notice is_pinned should be True"
+    print(f"  [PASS] Created Test Announcement #{notice_id}: '{created_notice.get('title')}' (Pinned: {created_notice.get('is_pinned')})")
+
+    status, updated_notice = request(
+        f"{BACKEND_BASE}/notices/{notice_id}",
+        method="PUT",
+        data={"priority": "Urgent", "is_pinned": False},
+        headers=auth_headers
+    )
+    assert status == 200, f"Update notice failed: {updated_notice}"
+    assert updated_notice.get("priority") == "Urgent", "Notice priority not updated"
+    assert updated_notice.get("is_pinned") is False, "Notice unpinning failed"
+    print(f"  [PASS] Updated Notice #{notice_id} -> Priority: Urgent, Pinned: False")
+
+    status, del_notice = request(f"{BACKEND_BASE}/notices/{notice_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete notice failed: {del_notice}"
+    print(f"  [PASS] Cleaned up Test Announcement #{notice_id}")
+
     print("\n" + "=" * 70)
-    print("ALL 9 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 10 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":
