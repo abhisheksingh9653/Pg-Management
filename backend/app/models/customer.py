@@ -25,6 +25,7 @@ class Customer(Base):
     emergency_contact_phone = Column(String(20), nullable=True)
     address = Column(String(255), nullable=True)
     status = Column(String(20), default="active", nullable=False)  # active, vacated
+    portal_pin = Column(String(20), nullable=True, default=None)  # optional custom PIN (defaults to last 4 digits of phone)
     notes = Column(Text, nullable=True)
     created_at = Column(
         DateTime(timezone=True),

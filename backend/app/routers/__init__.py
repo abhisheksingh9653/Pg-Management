@@ -1,4 +1,5 @@
-from app.routers import auth, pgs, customers, payments, reports, complaints, notices
+from app.routers import auth, pgs, customers, payments, reports, complaints, notices, tenant
 
-__all__ = ["auth", "pgs", "customers", "payments", "reports", "complaints", "notices"]
+__all__ = ["auth", "pgs", "customers", "payments", "reports", "complaints", "notices", "tenant"]
+
 

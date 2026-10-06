@@ -594,6 +594,15 @@ const CustomersManager = {
     document.getElementById("viewCustomerAddress").textContent = c.address || "None provided";
     document.getElementById("viewCustomerNotes").textContent = c.notes || "None";
 
+    // Tenant Portal credentials
+    const portalPhoneEl = document.getElementById("viewCustomerPortalPhone");
+    const portalPinEl = document.getElementById("viewCustomerPortalPin");
+    if (portalPhoneEl) portalPhoneEl.textContent = c.phone || "-";
+    if (portalPinEl) {
+      const cleanPhone = (c.phone || "").replace(/\D/g, "");
+      portalPinEl.textContent = cleanPhone.slice(-4) || "1234";
+    }
+
     // Document status
     const docBox = document.getElementById("viewCustomerDocSection");
     if (c.id_proof_document) {

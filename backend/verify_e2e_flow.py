@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js"]
+    pages = ["login.html", "dashboard.html", "tenant.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js", "js/notices.js", "js/tenant.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -233,8 +233,71 @@ def main():
     assert status == 200, f"Delete notice failed: {del_notice}"
     print(f"  [PASS] Cleaned up Test Announcement #{notice_id}")
 
+    # 11. Tenant Self-Service Portal Flow
+    print("\n[STEP 11] Verifying Tenant Self-Service Portal Flow...")
+    # Test Tenant Authentication using seeded tenant Priya Patel (phone: 9876500002, default PIN: 0002)
+    tenant_phone = "9876500002"
+    tenant_pin = "0002"
+    status, t_login = request(
+        f"{BACKEND_BASE}/tenant/login",
+        method="POST",
+        data={"phone": tenant_phone, "pin": tenant_pin}
+    )
+    assert status == 200, f"Tenant login failed: {t_login}"
+    tenant_token = t_login.get("access_token")
+    assert tenant_token, "No tenant access token received"
+    tenant_headers = {"Authorization": f"Bearer {tenant_token}"}
+    tenant_info = t_login.get("tenant", {})
+    print(f"  [PASS] Tenant Logged In: {tenant_info.get('name')} (Room {tenant_info.get('room_no')}, Bed {tenant_info.get('bed_no')}) at {tenant_info.get('pg_name')}")
+
+    # Tenant Profile Check
+    status, t_profile = request(f"{BACKEND_BASE}/tenant/me", headers=tenant_headers)
+    assert status == 200, f"Tenant profile failed: {t_profile}"
+    print(f"  [PASS] Tenant Profile: Monthly Rent Rs.{t_profile.get('monthly_rent'):,.2f}, Deposit Rs.{t_profile.get('security_deposit'):,.2f}, Property: {t_profile.get('pg_name')}")
+
+    # Tenant Dues & Dynamic UPI Calculation
+    status, t_dues = request(f"{BACKEND_BASE}/tenant/dues", headers=tenant_headers)
+    assert status == 200, f"Tenant dues check failed: {t_dues}"
+    print(f"  [PASS] Tenant Dues ({t_dues.get('billing_month')}): Status={t_dues.get('status')}, Paid=Rs.{t_dues.get('amount_paid'):,.2f}, Balance Due=Rs.{t_dues.get('balance_due'):,.2f}")
+    assert t_dues.get("upi_id"), "UPI ID missing"
+    assert t_dues.get("upi_qr_data_url"), "UPI QR code data URL missing"
+
+    # Tenant Payment History
+    status, t_payments = request(f"{BACKEND_BASE}/tenant/payments", headers=tenant_headers)
+    assert status == 200, f"Tenant payments check failed: {t_payments}"
+    print(f"  [PASS] Tenant Payment History: {len(t_payments)} past payment receipts on file")
+
+    # Tenant Notice Board Feed
+    status, t_notices = request(f"{BACKEND_BASE}/tenant/notices", headers=tenant_headers)
+    assert status == 200, f"Tenant notices check failed: {t_notices}"
+    assert len(t_notices) >= 1, "Expected active notices for tenant"
+    print(f"  [PASS] Tenant Notice Board: {len(t_notices)} active circulars available to resident")
+
+    # Tenant Maintenance Ticket Submission
+    t_ticket_data = {
+        "category": "Wi-Fi",
+        "title": "E2E Test - Slow internet speed in room 101",
+        "description": "Speed test shows under 5 Mbps in corner desk area",
+        "priority": "Medium",
+    }
+    status, created_t_ticket = request(f"{BACKEND_BASE}/tenant/complaints", method="POST", data=t_ticket_data, headers=tenant_headers)
+    assert status == 201, f"Tenant lodging ticket failed: {created_t_ticket}"
+    t_ticket_id = created_t_ticket.get("id")
+    print(f"  [PASS] Tenant Lodged Maintenance Ticket #{t_ticket_id}: '{created_t_ticket.get('title')}' for Room {created_t_ticket.get('room_no')}")
+
+    # Verify Ticket Shows in Tenant Complaints List
+    status, t_complaints = request(f"{BACKEND_BASE}/tenant/complaints", headers=tenant_headers)
+    assert status == 200, f"Fetch tenant complaints failed: {t_complaints}"
+    assert any(c.get("id") == t_ticket_id for c in t_complaints), "Created ticket not in tenant tickets list"
+    print(f"  [PASS] Maintenance Ticket #{t_ticket_id} verified in resident support log (Status: {created_t_ticket.get('status')})")
+
+    # Clean up test complaint via admin auth
+    status, _ = request(f"{BACKEND_BASE}/complaints/{t_ticket_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, "Failed to clean up tenant test ticket"
+    print(f"  [PASS] Cleaned up Test Resident Support Ticket #{t_ticket_id}")
+
     print("\n" + "=" * 70)
-    print("ALL 10 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 11 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":
