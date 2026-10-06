@@ -98,11 +98,16 @@ CREATE DATABASE IF NOT EXISTS pg_management;
 ```
 
 ### Step 2: Initialize & Seed Database
-Double-click `seed_db.bat` or run from PowerShell:
-```powershell
-cd backend
-.\venv\Scripts\python.exe -m app.seed
-```
+- **Standard Admin Seeder**: Double-click `seed_db.bat` or run:
+  ```powershell
+  cd backend
+  .\venv\Scripts\python.exe -m app.seed
+  ```
+- **Rich Multi-PG Demo Data**: Double-click `seed_demo_data.bat` or run:
+  ```powershell
+  cd backend
+  .\venv\Scripts\python.exe -m app.seed --demo
+  ```
 *Default Credentials from `.env`:*
 - **Username / Email**: `admin` or `admin@example.com`
 - **Password**: `Admin@1234`
@@ -111,14 +116,21 @@ cd backend
 Double-click `start_backend.bat` or run:
 ```powershell
 cd backend
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
-- API is live at: `http://127.0.0.1:8000`
-- Interactive Swagger UI: `http://127.0.0.1:8000/docs`
-- Health check: `http://127.0.0.1:8000/api/health`
+- API is live at: `http://127.0.0.1:8001`
+- Interactive Swagger UI: `http://127.0.0.1:8001/docs`
+- Health check: `http://127.0.0.1:8001/api/health`
 
 ### Step 4: Launch the Frontend
-Double-click `start_frontend.bat` or open `frontend/login.html` via VS Code Live Server (`http://127.0.0.1:5500`).
+Double-click `start_frontend.bat` or open `http://127.0.0.1:5500/login.html`.
+
+### Step 5: Full End-to-End Simulation
+Run the complete automated 8-step simulation script:
+```powershell
+cd backend
+.\venv\Scripts\python.exe verify_e2e_flow.py
+```
 
 ---
 
