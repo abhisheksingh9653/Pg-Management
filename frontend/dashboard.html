@@ -2024,16 +2024,31 @@
       const token = Auth.getToken();
 
       if (user) {
-        document.getElementById("usernameDisplay").textContent = user.username;
-        document.getElementById("infoUserId").textContent = user.id;
-        document.getElementById("infoUsername").textContent = user.username;
-        document.getElementById("infoEmail").textContent = user.email;
-        document.getElementById("infoStatus").innerHTML = user.is_active
-          ? '<span class="badge bg-success">Active</span>'
-          : '<span class="badge bg-danger">Inactive</span>';
-        document.getElementById("infoTokenPreview").textContent = token
-          ? `${token.substring(0, 24)}... (Valid)`
-          : "None";
+        const userDisplay = document.getElementById("usernameDisplay");
+        if (userDisplay) userDisplay.textContent = user.username;
+
+        const infoUserId = document.getElementById("infoUserId");
+        if (infoUserId) infoUserId.textContent = user.id;
+
+        const infoUsername = document.getElementById("infoUsername");
+        if (infoUsername) infoUsername.textContent = user.username;
+
+        const infoEmail = document.getElementById("infoEmail");
+        if (infoEmail) infoEmail.textContent = user.email;
+
+        const infoStatus = document.getElementById("infoStatus");
+        if (infoStatus) {
+          infoStatus.innerHTML = user.is_active
+            ? '<span class="badge bg-success">Active</span>'
+            : '<span class="badge bg-danger">Inactive</span>';
+        }
+
+        const infoTokenPreview = document.getElementById("infoTokenPreview");
+        if (infoTokenPreview) {
+          infoTokenPreview.textContent = token
+            ? `${token.substring(0, 24)}... (Valid)`
+            : "None";
+        }
       }
     }
 
