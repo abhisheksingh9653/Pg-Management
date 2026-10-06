@@ -51,7 +51,7 @@ def main():
 
     # 2. Frontend Static File Checks
     print("\n[STEP 2] Checking Frontend Static Assets...")
-    pages = ["login.html", "dashboard.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js"]
+    pages = ["login.html", "dashboard.html", "css/style.css", "js/config.js", "js/api.js", "js/payments.js", "js/reports.js", "js/complaints.js"]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
         assert status == 200, f"Failed to serve {page}: HTTP {status}"
@@ -152,8 +152,49 @@ def main():
     assert status == 200, f"CSV pending-dues export failed: {csv_dues}"
     print(f"  [PASS] Pending Dues CSV Export verified ({len(csv_dues)} bytes generated)")
 
+    # 9. Maintenance & Complaints Desk
+    print("\n[STEP 9] Verifying Maintenance & Complaints Desk...")
+    status, comp_stats = request(f"{BACKEND_BASE}/complaints/stats", headers=auth_headers)
+    assert status == 200, f"Complaint stats failed: {comp_stats}"
+    print(f"  [PASS] Complaints Stats -> Total: {comp_stats.get('total')}, Open: {comp_stats.get('open')}, In Progress: {comp_stats.get('in_progress')}, Resolved: {comp_stats.get('resolved')}")
+
+    status, complaints = request(f"{BACKEND_BASE}/complaints", headers=auth_headers)
+    assert status == 200, f"Fetch complaints failed: {complaints}"
+    assert len(complaints) >= 4, f"Expected seeded complaints, found {len(complaints)}"
+    print(f"  [PASS] Total Maintenance Tickets: {len(complaints)}")
+    for c in complaints[:3]:
+        print(f"    - #{c.get('id')} [{c.get('category')}] {c.get('title')} (Room {c.get('room_no')}) - Priority: {c.get('priority')}, Status: {c.get('status')}")
+
+    # Test Ticket Creation, Resolution, and Deletion
+    new_ticket = {
+        "pg_id": pgs[0].get("id"),
+        "room_no": "101",
+        "title": "E2E Test - Main gate light bulb flickering",
+        "category": "Electrical",
+        "priority": "Medium",
+        "description": "Created automatically by E2E test",
+    }
+    status, created_ticket = request(f"{BACKEND_BASE}/complaints", method="POST", data=new_ticket, headers=auth_headers)
+    assert status == 201, f"Create complaint failed: {created_ticket}"
+    created_id = created_ticket.get("id")
+    print(f"  [PASS] Created Test Maintenance Ticket #{created_id}: '{created_ticket.get('title')}'")
+
+    status, updated_ticket = request(
+        f"{BACKEND_BASE}/complaints/{created_id}",
+        method="PUT",
+        data={"status": "Resolved", "resolution_notes": "Bulb replaced with 12W LED."},
+        headers=auth_headers
+    )
+    assert status == 200, f"Update complaint failed: {updated_ticket}"
+    assert updated_ticket.get("status") == "Resolved", "Ticket status not updated"
+    print(f"  [PASS] Updated Ticket #{created_id} -> Status: Resolved, Notes: '{updated_ticket.get('resolution_notes')}'")
+
+    status, del_resp = request(f"{BACKEND_BASE}/complaints/{created_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete complaint failed: {del_resp}"
+    print(f"  [PASS] Cleaned up Test Maintenance Ticket #{created_id}")
+
     print("\n" + "=" * 70)
-    print("ALL 8 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 9 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

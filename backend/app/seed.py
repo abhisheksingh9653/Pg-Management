@@ -245,7 +245,61 @@ def seed_sample_data(db: Session, admin_user: User):
     ]
     db.add_all(payments)
     db.commit()
-    print("[SEED] Sample properties, residents, and payments seeded successfully!")
+
+    print("[SEED] Creating sample maintenance complaints...")
+    from app.models.complaint import Complaint
+    complaints = [
+        Complaint(
+            pg_id=pg1.id,
+            customer_id=customers[0].id,
+            room_no="101",
+            title="Geyser heating element tripping MCB",
+            category="Electrical",
+            priority="Urgent",
+            status="Open",
+            description="Whenever we turn on the bathroom geyser, the room MCB switches off immediately.",
+            created_at=datetime.utcnow() - timedelta(hours=4),
+        ),
+        Complaint(
+            pg_id=pg1.id,
+            customer_id=customers[2].id,
+            room_no="202",
+            title="Wi-Fi 5GHz band frequent dropouts",
+            category="Wi-Fi / Internet",
+            priority="Medium",
+            status="In Progress",
+            description="The router on the 2nd floor drops connection during work hours. Please restart or check cable.",
+            resolution_notes="Technician scheduled to visit today at 4:30 PM.",
+            created_at=datetime.utcnow() - timedelta(days=1),
+        ),
+        Complaint(
+            pg_id=pg2.id,
+            customer_id=customers[3].id,
+            room_no="204",
+            title="Washbasin tap continuous dripping",
+            category="Plumbing",
+            priority="High",
+            status="Open",
+            description="The mixer valve washer is worn out, leaking water continuously.",
+            created_at=datetime.utcnow() - timedelta(hours=18),
+        ),
+        Complaint(
+            pg_id=pg2.id,
+            customer_id=customers[4].id,
+            room_no="301",
+            title="Study chair hydraulic cylinder replaced",
+            category="Carpentry",
+            priority="Low",
+            status="Resolved",
+            description="The height adjustment cylinder in study chair sank down.",
+            resolution_notes="Replaced with new heavy-duty hydraulic cylinder from storage.",
+            created_at=datetime.utcnow() - timedelta(days=3),
+            resolved_at=datetime.utcnow() - timedelta(days=1),
+        ),
+    ]
+    db.add_all(complaints)
+    db.commit()
+    print("[SEED] Sample properties, residents, payments, and complaints seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
