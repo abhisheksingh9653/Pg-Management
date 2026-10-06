@@ -6,17 +6,24 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import Base, check_db_connection, engine
+from app.database import Base, check_db_connection, engine, SessionLocal
 from app.routers import auth, pgs, customers, payments, reports
 
-# Initialize database tables safely
+# Initialize database tables and seed default admin safely
 def init_db():
     try:
         Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            from app.seed import seed_admin_user
+            seed_admin_user(db)
+        finally:
+            db.close()
     except Exception as e:
         print(f"[WARN] Database initialization deferred: {e}")
 
 init_db()
+
 
 app = FastAPI(
     title="PG Customer Management System API",
