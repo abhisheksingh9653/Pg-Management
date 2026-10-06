@@ -266,9 +266,12 @@ const CustomersManager = {
                 </div>
                 <div>
                   <div class="fw-semibold text-dark">${this.escapeHtml(c.name)}</div>
-                  <div class="small text-muted">
-                    <a href="tel:${this.escapeHtml(c.phone)}" class="text-decoration-none text-muted">
+                  <div class="small text-muted d-flex align-items-center gap-2">
+                    <a href="tel:${this.escapeHtml(c.phone)}" class="text-decoration-none text-muted" title="Call Resident">
                       <i class="bi bi-telephone me-1"></i>+91 ${this.escapeHtml(c.phone)}
+                    </a>
+                    <a href="https://wa.me/91${this.escapeHtml(c.phone)}?text=${encodeURIComponent(`Hello ${c.name}, greeting from ${c.pg_name || 'PG Management'}!`)}" target="_blank" class="text-success text-decoration-none" title="Chat on WhatsApp">
+                      <i class="bi bi-whatsapp"></i>
                     </a>
                   </div>
                 </div>

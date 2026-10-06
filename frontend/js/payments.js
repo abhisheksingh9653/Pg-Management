@@ -9,6 +9,7 @@ const PaymentsManager = {
   pendingDues: [],
   selectedBillingMonth: "",
   currentReceiptId: null,
+  lastReceiptData: null,
   currentDeleteId: null,
   modals: {},
 
@@ -88,6 +89,13 @@ const PaymentsManager = {
     if (printReceiptBtn) {
       printReceiptBtn.addEventListener("click", () => {
         window.print();
+      });
+    }
+
+    const shareReceiptWhatsAppBtn = document.getElementById("shareReceiptWhatsAppBtn");
+    if (shareReceiptWhatsAppBtn) {
+      shareReceiptWhatsAppBtn.addEventListener("click", () => {
+        this.shareReceiptWhatsApp();
       });
     }
 
@@ -482,6 +490,7 @@ const PaymentsManager = {
   },
 
   renderReceipt(container, d) {
+    this.lastReceiptData = d;
     const pDate = new Date(d.payment_date).toLocaleDateString(undefined, {
       year: "numeric",
       month: "long",
@@ -634,6 +643,14 @@ const PaymentsManager = {
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-success rounded-pill px-2"
+                        title="Send WhatsApp Payment Reminder"
+                        onclick="PaymentsManager.sendWhatsAppReminder('${this.escapeHtml(item.customer_name)}', '${this.escapeHtml(item.customer_phone || '')}', ${item.balance_due}, '${this.escapeHtml(item.billing_month)}', '${this.escapeHtml(item.pg_name)}', '${this.escapeHtml(item.room_no)}')"
+                      >
+                        <i class="bi bi-whatsapp"></i> Remind
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary rounded-pill px-2"
                         title="Show UPI QR Code"
                         onclick="PaymentsManager.showUpiQr('${this.escapeHtml(item.customer_name)}', ${item.balance_due}, '${this.escapeHtml(item.billing_month)}', '${this.escapeHtml(item.pg_name)}')"
                       >
@@ -730,6 +747,42 @@ const PaymentsManager = {
       const modal = new bootstrap.Modal(modalEl);
       modal.show();
     }
+  },
+
+  sendWhatsAppReminder(customerName, phone, balanceDue, billingMonth, pgName, roomNo) {
+    let cleanPhone = (phone || "").replace(/\D/g, "");
+    if (cleanPhone.length === 10) {
+      cleanPhone = "91" + cleanPhone;
+    }
+    const message = `Hello ${customerName}, this is a gentle reminder regarding your pending rent for Room ${roomNo || "-"} at ${pgName || "the PG"}.
+Billing Month: ${billingMonth}
+Pending Balance: ₹${Number(balanceDue).toLocaleString("en-IN")}
+
+Kindly arrange to clear the dues at your earliest convenience via UPI or bank transfer. Thank you!`;
+
+    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    window.open(url, "_blank");
+  },
+
+  shareReceiptWhatsApp() {
+    if (!this.lastReceiptData) return;
+    const d = this.lastReceiptData;
+    let cleanPhone = (d.customer && d.customer.phone ? d.customer.phone : "").replace(/\D/g, "");
+    if (cleanPhone.length === 10) {
+      cleanPhone = "91" + cleanPhone;
+    }
+    const message = `Dear ${d.customer.name}, here is your rent payment confirmation:
+Receipt No: ${d.receipt_number}
+Property: ${d.property.name} (Room ${d.customer.room_no})
+Billing Month: ${d.billing_month}
+Amount Paid: ₹${Number(d.amount_paid).toLocaleString("en-IN")}
+Balance Due: ₹${Number(d.balance_remaining).toLocaleString("en-IN")}
+Status: ${d.status.toUpperCase()}
+
+Thank you for your timely payment!`;
+
+    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    window.open(url, "_blank");
   },
 
   escapeHtml(str) {
