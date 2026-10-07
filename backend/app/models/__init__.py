@@ -18,6 +18,7 @@ from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument
+from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog
 
 __all__ = [
     "User",
@@ -48,5 +49,9 @@ __all__ = [
     "Inquiry",
     "RentalAgreement",
     "TenantDocument",
+    "Vendor",
+    "WorkOrder",
+    "AMCContract",
+    "AMCServiceLog",
 ]
 

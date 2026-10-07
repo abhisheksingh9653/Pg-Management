@@ -78,6 +78,7 @@ def main():
         "js/gate_passes.js",
         "js/inquiries.js",
         "js/agreements.js",
+        "js/vendors.js",
     ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
@@ -1861,8 +1862,200 @@ def main():
     assert status == 200, f"Delete old agreement failed: {del_old_agr}"
     print(f"  [PASS] Cleaned up Test Agreement Records (#{agr_id}, #{new_agr_id}) and Vault Document #{doc_id} successfully")
 
+    # =========================================================================
+    # STEP 26: Vendor Directory, Maintenance Work Orders & AMC Contracts Desk
+    # =========================================================================
+    print("\n>>> STEP 26: Vendor Directory, Maintenance Work Orders & AMC Contracts Desk")
+
+    # A. Query Desk Statistics Ribbon
+    status, v_stats = request(f"{BACKEND_BASE}/vendors/stats?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Fetch vendor desk stats failed: {v_stats}"
+    assert "total_vendors" in v_stats
+    assert "active_work_orders" in v_stats
+    assert "emergency_work_orders" in v_stats
+    assert "active_amc_contracts" in v_stats
+    assert "amc_services_due_soon" in v_stats
+    assert "total_maintenance_expenses" in v_stats
+    print(f"  [PASS] Vendors & AMC Desk Stats Ribbon: TotalVendors={v_stats.get('total_vendors')}, ActiveWO={v_stats.get('active_work_orders')}, EmergencyWO={v_stats.get('emergency_work_orders')}, ActiveAMC={v_stats.get('active_amc_contracts')}, AMCDueSoon={v_stats.get('amc_services_due_soon')}, MaintSpend=Rs.{v_stats.get('total_maintenance_expenses')}")
+
+    # B. Register New Service Contractor / Vendor
+    vendor_payload = {
+        "pg_id": agr_pg_id,
+        "name": "Kone Swift Elevator Services Pvt Ltd",
+        "category": "Lift / Elevator",
+        "contact_person": "Ramesh Kulkarni",
+        "phone": "9845112233",
+        "email": "ramesh@koneswift.in",
+        "gstin": "29AABCK1234D1Z8",
+        "bank_details": "HDFC Bank A/C 50200012345678, IFSC: HDFC0000123",
+        "address": "42 Electronics City Phase 1, Bangalore",
+        "rating": 4.9,
+        "status": "Active"
+    }
+    status, created_vendor = request(f"{BACKEND_BASE}/vendors", method="POST", data=vendor_payload, headers=auth_headers)
+    assert status == 201, f"Create vendor failed: {created_vendor}"
+    vendor_id = created_vendor.get("id")
+    assert vendor_id is not None
+    assert created_vendor.get("name") == "Kone Swift Elevator Services Pvt Ltd"
+    print(f"  [PASS] Registered Service Contractor #{vendor_id}: '{created_vendor.get('name')}' (Category: {created_vendor.get('category')}, Rating: {created_vendor.get('rating')}/5)")
+
+    # C. Update Contractor Profile
+    update_vendor_payload = {
+        "name": "Kone Swift Elevator Services Pvt Ltd",
+        "category": "Lift / Elevator",
+        "contact_person": "Ramesh Kulkarni (Chief Engineer)",
+        "phone": "9845112233",
+        "email": "support@koneswift.in",
+        "rating": 5.0,
+        "status": "Active"
+    }
+    status, updated_vendor = request(f"{BACKEND_BASE}/vendors/{vendor_id}", method="PUT", data=update_vendor_payload, headers=auth_headers)
+    assert status == 200, f"Update vendor failed: {updated_vendor}"
+    assert updated_vendor.get("rating") == 5.0
+    print(f"  [PASS] Updated Contractor Profile #{vendor_id}: Contact='{updated_vendor.get('contact_person')}', Rating={updated_vendor.get('rating')}")
+
+    # D. Create Maintenance Work Order
+    wo_payload = {
+        "pg_id": agr_pg_id,
+        "vendor_id": vendor_id,
+        "title": "Quarterly Elevator Safety Brake Overhaul",
+        "category": "Lift / Elevator",
+        "priority": "High",
+        "room_number": "Lift Shaft #1",
+        "estimated_cost": 4500.0,
+        "scheduled_date": str(date.today()),
+        "description": "Routine quarterly safety governor adjustment and brake lining check."
+    }
+    status, created_wo = request(f"{BACKEND_BASE}/vendors/work-orders", method="POST", data=wo_payload, headers=auth_headers)
+    assert status == 201, f"Create work order failed: {created_wo}"
+    wo_id = created_wo.get("id")
+    wo_number = created_wo.get("work_order_number")
+    assert wo_id is not None
+    assert wo_number.startswith("WO-")
+    assert created_wo.get("status") == "Assigned / In Progress"
+    print(f"  [PASS] Created Maintenance Work Order #{wo_id}: Ref='{wo_number}', Title='{created_wo.get('title')}', Priority='{created_wo.get('priority')}', EstCost=Rs.{created_wo.get('estimated_cost')}")
+
+    # E. Invoice & Pay Work Order with Auto-Expense Ledger Sync
+    invoice_payload = {
+        "final_cost": 4200.0,
+        "invoice_number": f"INV-{wo_number}",
+        "payment_mode": "UPI",
+        "auto_create_expense": True
+    }
+    status, invoiced_wo = request(f"{BACKEND_BASE}/vendors/work-orders/{wo_id}/invoice-and-pay", method="POST", data=invoice_payload, headers=auth_headers)
+    assert status == 200, f"Invoice and pay work order failed: {invoiced_wo}"
+    assert invoiced_wo.get("status") == "Invoiced & Paid"
+    assert invoiced_wo.get("final_cost") == 4200.0
+    exp_id = invoiced_wo.get("expense_id")
+    assert exp_id is not None, "Expense ledger entry not created!"
+    print(f"  [PASS] Work Order Invoiced & Auto-Expense Settled: Ref='{wo_number}', FinalCost=Rs.{invoiced_wo.get('final_cost')}, ExpenseLedgerEntry=#{exp_id}")
+
+    # F. Verify Entry in Expense Ledger
+    status, exp_check = request(f"{BACKEND_BASE}/expenses", headers=auth_headers)
+    assert status == 200, f"Fetch expenses failed: {exp_check}"
+    exp_items = exp_check if isinstance(exp_check, list) else exp_check.get("items", [])
+    synced_exp = next((e for e in exp_items if e.get("id") == exp_id), None)
+    assert synced_exp is not None, f"Expense #{exp_id} not found in expense ledger"
+    assert synced_exp.get("amount") == 4200.0
+    assert "Maintenance" in synced_exp.get("category")
+    print(f"  [PASS] Verified Expense Ledger Integration: Auto-posted Rs.{synced_exp.get('amount')} under Category='{synced_exp.get('category')}' with Mode='{synced_exp.get('payment_mode')}'")
+
+    # G. Register Annual Maintenance Contract (AMC)
+    amc_payload = {
+        "pg_id": agr_pg_id,
+        "vendor_id": vendor_id,
+        "title": "Annual Comprehensive Lift Maintenance Contract",
+        "equipment_name": "8-Passenger Kone High Speed Lift",
+        "start_date": str(date.today()),
+        "end_date": str(date.today() + timedelta(days=365)),
+        "service_frequency": "Quarterly",
+        "annual_fee": 24000.0,
+        "service_scope": "Includes 4 periodic services, greasing, sensor checks, and 24/7 breakdown callouts.",
+        "record_initial_expense": False
+    }
+    status, created_amc = request(f"{BACKEND_BASE}/vendors/amc", method="POST", data=amc_payload, headers=auth_headers)
+    assert status == 201, f"Create AMC contract failed: {created_amc}"
+    amc_id = created_amc.get("id")
+    amc_num = created_amc.get("contract_number")
+    assert amc_id is not None
+    assert amc_num.startswith("AMC-")
+    assert created_amc.get("status") == "Active"
+    print(f"  [PASS] Registered AMC Contract #{amc_id}: Ref='{amc_num}', Title='{created_amc.get('title')}', Equipment='{created_amc.get('equipment_name')}', Freq='{created_amc.get('service_frequency')}', AnnualFee=Rs.{created_amc.get('annual_fee')}")
+
+    # H. Log AMC Service Visit & Inspection Log
+    log_payload = {
+        "service_date": str(date.today()),
+        "technician_name": "Suresh Field Engineer",
+        "work_summary": "Quarterly preventative maintenance complete. Tested safety stop switches and lubricated guide tracks.",
+        "parts_replaced": "Door sensor battery",
+        "additional_charges": 350.0,
+        "update_next_service_due_days": 90
+    }
+    status, service_log = request(f"{BACKEND_BASE}/vendors/amc/{amc_id}/service-logs", method="POST", data=log_payload, headers=auth_headers)
+    assert status == 201, f"Log AMC service failed: {service_log}"
+    log_id = service_log.get("id")
+    assert log_id is not None
+    print(f"  [PASS] Recorded AMC Service Visit #{log_id}: Tech='{service_log.get('technician_name')}', Work='{service_log.get('work_summary')[:50]}...', ExtraCharges=Rs.{service_log.get('additional_charges')}")
+
+    # I. Verify AMC next service due countdown updated
+    status, amc_refreshed = request(f"{BACKEND_BASE}/vendors/amc/{amc_id}", headers=auth_headers)
+    assert status == 200
+    assert amc_refreshed.get("next_service_due") is not None
+    assert len(amc_refreshed.get("service_logs", [])) >= 1
+    print(f"  [PASS] Verified AMC Cycle Schedule: Next Service Due='{amc_refreshed.get('next_service_due')}' ({amc_refreshed.get('days_until_next_service')} days left)")
+
+    # J. 1-Click AMC Contract Auto-Renewal
+    renew_amc_payload = {
+        "new_start_date": str(date.today() + timedelta(days=366)),
+        "new_end_date": str(date.today() + timedelta(days=731)),
+        "annual_fee": 25500.0,
+        "notes": "Annual contract extended for subsequent year with 6% revision."
+    }
+    status, renewed_amc = request(f"{BACKEND_BASE}/vendors/amc/{amc_id}/renew", method="POST", data=renew_amc_payload, headers=auth_headers)
+    assert status in (200, 201), f"Renew AMC failed: {renewed_amc}"
+    renewed_amc_id = renewed_amc.get("id")
+    assert renewed_amc_id != amc_id
+    assert renewed_amc.get("renewal_parent_id") == amc_id
+    assert renewed_amc.get("annual_fee") == 25500.0
+    print(f"  [PASS] 1-Click AMC Renewal Engine: Extended Contract #{renewed_amc_id} ('{renewed_amc.get('contract_number')}') with revised fee Rs.25,500")
+
+    # K. Verify Old AMC Status Transition to 'Renewed'
+    status, old_amc_check = request(f"{BACKEND_BASE}/vendors/amc/{amc_id}", headers=auth_headers)
+    assert status == 200
+    assert old_amc_check.get("status") == "Renewed"
+    print(f"  [PASS] Verified Old AMC Status Transition: Ref='{amc_num}' transitioned to '{old_amc_check.get('status')}'")
+
+    # L. Export Vendors, Work Orders & AMC CSV Reports
+    status, csv_wo = request(f"{BACKEND_BASE}/vendors/export?export_type=work_orders&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, "Export work orders CSV failed"
+    assert wo_number in str(csv_wo)
+    print(f"  [PASS] Exported Work Orders CSV: Verified #{wo_number} in CSV export ({len(str(csv_wo))} bytes)")
+
+    status, csv_amc = request(f"{BACKEND_BASE}/vendors/export?export_type=amc&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, "Export AMC CSV failed"
+    assert amc_num in str(csv_amc)
+    print(f"  [PASS] Exported AMC Contracts CSV: Verified #{amc_num} in CSV export ({len(str(csv_amc))} bytes)")
+
+    status, csv_vendors = request(f"{BACKEND_BASE}/vendors/export?export_type=vendors&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, "Export vendors CSV failed"
+    assert "Kone Swift" in str(csv_vendors)
+    print(f"  [PASS] Exported Vendors Directory CSV: Verified contractor in CSV export ({len(str(csv_vendors))} bytes)")
+
+    # M. Cleanup Test Vendor, Work Order, AMC and Expense records
+    status, del_renewed = request(f"{BACKEND_BASE}/vendors/amc/{renewed_amc_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete renewed AMC failed: {del_renewed}"
+    status, del_old_amc = request(f"{BACKEND_BASE}/vendors/amc/{amc_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete old AMC failed: {del_old_amc}"
+    status, del_wo = request(f"{BACKEND_BASE}/vendors/work-orders/{wo_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete work order failed: {del_wo}"
+    status, del_vendor = request(f"{BACKEND_BASE}/vendors/{vendor_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete vendor failed: {del_vendor}"
+    status, del_exp = request(f"{BACKEND_BASE}/expenses/{exp_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete auto-posted expense failed: {del_exp}"
+    print(f"  [PASS] Cleaned up Test Vendor #{vendor_id}, Work Order #{wo_id}, AMCs (#{amc_id}, #{renewed_amc_id}) and Auto-Expense #{exp_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 25 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 26 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

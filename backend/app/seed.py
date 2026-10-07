@@ -20,6 +20,7 @@ from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument, compute_digital_seal
+from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog, generate_work_order_number, generate_amc_number
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -1268,6 +1269,200 @@ def seed_agreement_records(db: Session, admin_user: User, pg: PG, customers: lis
         db.commit()
 
 
+def seed_vendor_records(db: Session, admin_user: User, pg: PG):
+    """Seed certified contractors, work orders, AMC contracts, and service visit logs."""
+    existing_v = db.query(Vendor).filter(Vendor.pg_id == pg.id).count()
+    if existing_v == 0:
+        print(f"[SEED] Creating vendors, work orders, and AMC contracts for {pg.name}...")
+        now = datetime.now(timezone.utc)
+        today = date.today()
+
+        v1 = Vendor(
+            pg_id=pg.id,
+            name="Apex Elevator Solutions",
+            category="Lift / Elevator",
+            contact_person="Sunil Sharma",
+            phone="9845012345",
+            email="support@apexlifts.com",
+            address="Plot 14, Industrial Area, Koramangala, Bengaluru",
+            gstin="29AABCU9603R1ZM",
+            bank_details="HDFC A/c: 50200012345678, IFSC: HDFC0000053",
+            rating=4.9,
+            status="Active",
+            notes="Authorized OEM service partner for Johnson & Schindler passenger elevators.",
+            created_at=now - timedelta(days=200),
+        )
+        v2 = Vendor(
+            pg_id=pg.id,
+            name="CoolTech HVAC & Refrigeration",
+            category="Air Conditioning (HVAC)",
+            contact_person="Imran Khan",
+            phone="9880198801",
+            email="cooltech.blr@gmail.com",
+            address="Shop 5, 80 Feet Road, 4th Block, Koramangala",
+            gstin="29BBMPI4411Q1ZP",
+            rating=4.8,
+            status="Active",
+            notes="Turnaround time < 4 hours for split AC cooling and refrigerant gas leaks.",
+            created_at=now - timedelta(days=180),
+        )
+        v3 = Vendor(
+            pg_id=pg.id,
+            name="AquaPure RO & Water Solutions",
+            category="RO Water Purifier",
+            contact_person="Ganesh Hegde",
+            phone="9945233112",
+            email="service@aquapurewater.in",
+            rating=4.7,
+            status="Active",
+            notes="Quarterly commercial RO membrane and carbon filter servicing.",
+            created_at=now - timedelta(days=150),
+        )
+        v4 = Vendor(
+            pg_id=pg.id,
+            name="SafeShield Pest Management",
+            category="Pest Control",
+            contact_person="Rajesh Babu",
+            phone="9731244556",
+            rating=5.0,
+            status="Active",
+            notes="Eco-friendly herbal gel pest control and cockroach eradication.",
+            created_at=now - timedelta(days=120),
+        )
+        v5 = Vendor(
+            pg_id=pg.id,
+            name="Metro Fast Plumbers & Sanitary",
+            category="Plumbing",
+            contact_person="Mahesh K",
+            phone="9886077123",
+            rating=4.6,
+            status="Active",
+            notes="24/7 emergency water pump, pipeline, and bathroom fitting repairs.",
+            created_at=now - timedelta(days=90),
+        )
+
+        db.add_all([v1, v2, v3, v4, v5])
+        db.flush()
+
+        # Work Orders
+        wo1 = WorkOrder(
+            work_order_number="WO-202610-1001",
+            pg_id=pg.id,
+            vendor_id=v5.id,
+            title="Overhead Tank Float Valve Replacement & Pressure Test",
+            description="Replaced worn float valve on terrace overhead water tank to prevent overflow wastage.",
+            category="Plumbing",
+            priority="Critical / Emergency",
+            room_number="Rooftop Tank",
+            estimated_cost=1500.0,
+            final_cost=1500.0,
+            status="Invoiced & Paid",
+            scheduled_date=today - timedelta(days=4),
+            completed_at=now - timedelta(days=4),
+            invoice_number="INV-METRO-4891",
+            notes="Payment settled via UPI and synced to ledger.",
+            created_at=now - timedelta(days=5),
+        )
+        wo2 = WorkOrder(
+            work_order_number="WO-202610-1002",
+            pg_id=pg.id,
+            vendor_id=v2.id,
+            title="Room 101 AC Cooling Coil Jet Cleaning & Gas Top-up",
+            description="Resident reported inadequate cooling. Outdoor condenser coil washed, R32 gas recharged to 120 PSI.",
+            category="Air Conditioning (HVAC)",
+            priority="High",
+            room_number="101",
+            estimated_cost=2200.0,
+            final_cost=0.0,
+            status="Assigned / In Progress",
+            scheduled_date=today + timedelta(days=1),
+            notes="Technician visit scheduled for tomorrow morning.",
+            created_at=now - timedelta(days=1),
+        )
+        wo3 = WorkOrder(
+            work_order_number="WO-202610-1003",
+            pg_id=pg.id,
+            vendor_id=None,
+            title="2nd Floor Common Corridor LED Batten Light Flickering",
+            description="Replace 2 units 20W LED fixtures in east wing passageway.",
+            category="Electrical",
+            priority="Medium",
+            room_number="Floor 2 Corridor",
+            estimated_cost=650.0,
+            final_cost=0.0,
+            status="Draft",
+            notes="Awaiting electrician assignment.",
+            created_at=now - timedelta(days=2),
+        )
+
+        db.add_all([wo1, wo2, wo3])
+        db.flush()
+
+        # AMC Contracts
+        amc1 = AMCContract(
+            contract_number="AMC-202604-5001",
+            pg_id=pg.id,
+            vendor_id=v1.id,
+            title="Comprehensive Annual Passenger Elevator AMC",
+            equipment_name="Johnson 8-Passenger Automatic V3F Elevator",
+            service_scope="Monthly safety inspection, guide rail lubrication, ARD battery backup testing, and breakdown support within 60 minutes.",
+            start_date=today - timedelta(days=180),
+            end_date=today + timedelta(days=185),
+            service_frequency="Monthly",
+            annual_fee=36000.0,
+            last_service_date=today - timedelta(days=12),
+            next_service_due=today + timedelta(days=18),
+            status="Active",
+            notes="All breakdown calls and standard consumable parts included.",
+            created_at=now - timedelta(days=180),
+        )
+        amc2 = AMCContract(
+            contract_number="AMC-202607-5002",
+            pg_id=pg.id,
+            vendor_id=v3.id,
+            title="Commercial Kitchen & Dining RO Plant AMC",
+            equipment_name="Commercial 250 LPH RO + UV Water Treatment Plant",
+            service_scope="Quarterly membrane chemical descaling, filter cartridge changes, and water quality TDS lab test certification.",
+            start_date=today - timedelta(days=90),
+            end_date=today + timedelta(days=275),
+            service_frequency="Quarterly",
+            annual_fee=14000.0,
+            last_service_date=today - timedelta(days=20),
+            next_service_due=today + timedelta(days=70),
+            status="Active",
+            notes="TDS verified below 50 ppm on every cycle.",
+            created_at=now - timedelta(days=90),
+        )
+
+        db.add_all([amc1, amc2])
+        db.flush()
+
+        # AMC Service Logs
+        log1 = AMCServiceLog(
+            amc_id=amc1.id,
+            service_date=today - timedelta(days=12),
+            technician_name="Siddharth M",
+            work_summary="Monthly routine checkup: Lubricated hoist ropes, verified cabin door safety sensors, tested intercom and ARD battery level.",
+            parts_replaced=None,
+            additional_charges=0.0,
+            supervisor_signoff="admin",
+            created_at=now - timedelta(days=12),
+        )
+        log2 = AMCServiceLog(
+            amc_id=amc2.id,
+            service_date=today - timedelta(days=20),
+            technician_name="Deepak Verma",
+            work_summary="Quarterly filter change and sanitization. TDS in: 680 ppm, TDS out: 42 ppm. Operating pressure: 140 PSI.",
+            parts_replaced="5 Micron Spun Sediment Filter (20-inch Jumbo)",
+            additional_charges=650.0,
+            supervisor_signoff="admin",
+            created_at=now - timedelta(days=20),
+        )
+
+        db.add_all([log1, log2])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -1290,6 +1485,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_gate_pass_records(db, admin_user, pg1, customers)
             seed_inquiry_records(db, admin_user, pg1, customers)
             seed_agreement_records(db, admin_user, pg1, customers)
+            seed_vendor_records(db, admin_user, pg1)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1903,7 +2099,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Rental Agreements & Document Vault
         seed_agreement_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, and agreements seeded successfully!")
+        # Seed realistic Vendors, Work Orders & AMC Contracts
+        seed_vendor_records(db, admin_user, pg1)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, agreements, and vendors seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
