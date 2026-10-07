@@ -17,6 +17,7 @@ from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPaymen
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
+from app.models.gate_pass import ResidentGatePass
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -850,6 +851,118 @@ def seed_onboarding_records(db: Session, admin_user: User, pg: PG, customers: li
         db.commit()
 
 
+def seed_gate_pass_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed resident night-out, curfew monitoring, and weekend travel gate passes."""
+    existing = db.query(ResidentGatePass).filter(ResidentGatePass.pg_id == pg.id).count()
+    if existing == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating resident gate pass & curfew movement records for {pg.name}...")
+        now = datetime.utcnow()
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        # 1. Aarav Sharma - Active Outside (Night-Out Stay, left 3 hours ago, expected back tomorrow 8:00 AM)
+        gp1 = ResidentGatePass(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            pass_code="NOP-108234",
+            pass_type="Night-Out Stay",
+            departure_datetime=now - timedelta(hours=3),
+            expected_return_datetime=now + timedelta(hours=14),
+            actual_exit_at=now - timedelta(hours=3),
+            actual_return_at=None,
+            destination_address="Flat 402, Green Glen Layout, Bellandur, Bangalore",
+            purpose="Staying at college friend's apartment for weekend project hackathon",
+            guardian_contact="9829012345",
+            guardian_notified=True,
+            status="Out (Active)",
+            approved_by="Warden / Manager",
+            gate_security_notes="Departed on two-wheeler KA-01-AB-1234. Security pass code verified.",
+            created_at=now - timedelta(hours=6),
+        )
+
+        # 2. Priya Patel - Curfew Breach! (Expected back 2 hours ago, hasn't returned yet)
+        gp2 = ResidentGatePass(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            pass_code="NOP-294018",
+            pass_type="Late-Night Entry",
+            departure_datetime=now - timedelta(hours=6),
+            expected_return_datetime=now - timedelta(hours=2),
+            actual_exit_at=now - timedelta(hours=5, minutes=50),
+            actual_return_at=None,
+            destination_address="Forum Mall, Koramangala & Social Diner",
+            purpose="Team dinner outing and late night team celebration",
+            guardian_contact="9876543211",
+            guardian_notified=True,
+            status="Out (Active)",
+            approved_by="Warden / Manager",
+            gate_security_notes="Curfew breach alert triggered. Automated WhatsApp alert sent to resident.",
+            created_at=now - timedelta(hours=8),
+        )
+
+        # 3. Sneha Reddy - Upcoming Approved Pass (Weekend Travel / Home Visit, leaving tonight)
+        gp3 = ResidentGatePass(
+            pg_id=pg.id,
+            customer_id=c3.id,
+            pass_code="NOP-389104",
+            pass_type="Weekend Travel / Home Visit",
+            departure_datetime=now + timedelta(hours=4),
+            expected_return_datetime=now + timedelta(days=2, hours=10),
+            actual_exit_at=None,
+            actual_return_at=None,
+            destination_address="Door No. 12-4-55, Jubilee Hills, Hyderabad",
+            purpose="Family function and festival weekend visit",
+            guardian_contact="9849012345",
+            guardian_notified=True,
+            status="Approved",
+            approved_by="Warden / Manager",
+            gate_security_notes="Train departure from KSR Bengaluru station at 11:30 PM.",
+            created_at=now - timedelta(hours=1),
+        )
+
+        # 4. Aarav Sharma - Safely Returned (Office Night Shift earlier this week)
+        gp4 = ResidentGatePass(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            pass_code="NOP-482910",
+            pass_type="Office Night Shift",
+            departure_datetime=now - timedelta(days=3, hours=8),
+            expected_return_datetime=now - timedelta(days=2, hours=16),
+            actual_exit_at=now - timedelta(days=3, hours=7, minutes=55),
+            actual_return_at=now - timedelta(days=2, hours=16, minutes=30),
+            destination_address="Infosys Campus, Electronic City Phase 1",
+            purpose="Scheduled client production software release deployment",
+            guardian_contact="9829012345",
+            guardian_notified=False,
+            status="Returned",
+            approved_by="Warden / Manager",
+            gate_security_notes="Clocked in safely at 06:30 AM via main gate biometric.",
+            created_at=now - timedelta(days=3, hours=12),
+        )
+
+        # 5. Priya Patel - Safely Returned (Weekend Home Visit last week)
+        gp5 = ResidentGatePass(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            pass_code="NOP-591230",
+            pass_type="Weekend Travel / Home Visit",
+            departure_datetime=now - timedelta(days=7),
+            expected_return_datetime=now - timedelta(days=5),
+            actual_exit_at=now - timedelta(days=7),
+            actual_return_at=now - timedelta(days=5, hours=2),
+            destination_address="Sector 14, Gurgaon, Haryana",
+            purpose="Family visit",
+            guardian_contact="9876543211",
+            guardian_notified=True,
+            status="Returned",
+            approved_by="Warden / Manager",
+            gate_security_notes="Punched back into premises on schedule.",
+            created_at=now - timedelta(days=8),
+        )
+
+        db.add_all([gp1, gp2, gp3, gp4, gp5])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -869,6 +982,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_asset_records(db, admin_user, pg1, customers)
             seed_parcel_records(db, admin_user, pg1, customers)
             seed_onboarding_records(db, admin_user, pg1, customers)
+            seed_gate_pass_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1470,7 +1584,13 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Resident Parcels & Deliveries
         seed_parcel_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, and assets seeded successfully!")
+        # Seed realistic Resident Move-in Onboarding & Police Verification
+        seed_onboarding_records(db, admin_user, pg1, customers)
+
+        # Seed realistic Resident Gate Passes & Curfew Monitoring
+        seed_gate_pass_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, and gate passes seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

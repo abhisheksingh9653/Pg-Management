@@ -407,6 +407,22 @@
           <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantOnboardingStatusBadge">Pending</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-gatepass-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-gatepass"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-gatepass"
+          aria-selected="false"
+        >
+          <i class="bi bi-clock-history fs-6 text-warning"></i>
+          <span>Night-Out & Gate Pass</span>
+          <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantGatePassStatusBadge">Active</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -1422,6 +1438,119 @@
           </div>
         </div>
       </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB: RESIDENT NIGHT-OUT & GATE PASS DESK                     -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-gatepass" role="tabpanel" aria-labelledby="nav-tenant-gatepass-tab">
+        <div class="row g-4">
+          <!-- Active Gate Pass Hero Card -->
+          <div class="col-12" id="tenantActivePassContainer">
+            <!-- Rendered by tenant.js (if any active or approved pass) -->
+          </div>
+
+          <!-- Apply for Night-Out / Leave Pass Form -->
+          <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-person-walking fs-5 text-warning"></i>
+                  <h6 class="fw-bold mb-0 text-dark">Apply for Night-Out / Leave Pass</h6>
+                </div>
+              </div>
+              <div class="card-body p-4">
+                <form id="tenantGatePassForm" autocomplete="off">
+                  <div class="mb-3">
+                    <label for="tenant-gp-type" class="form-label small fw-semibold">Leave / Movement Type <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" id="tenant-gp-type" required>
+                      <option value="Night-Out Stay" selected>Night-Out Stay</option>
+                      <option value="Late-Night Entry">Late-Night Entry</option>
+                      <option value="Weekend Travel / Home Visit">Weekend Travel / Home Visit</option>
+                      <option value="Office Night Shift">Office Night Shift</option>
+                      <option value="Emergency Leave">Emergency Leave</option>
+                    </select>
+                  </div>
+
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label for="tenant-gp-dep" class="form-label small fw-semibold">Departure Time <span class="text-danger">*</span></label>
+                      <input type="datetime-local" class="form-control form-control-sm" id="tenant-gp-dep" required />
+                    </div>
+                    <div class="col-6">
+                      <label for="tenant-gp-ret" class="form-label small fw-semibold">Return Deadline <span class="text-danger">*</span></label>
+                      <input type="datetime-local" class="form-control form-control-sm" id="tenant-gp-ret" required />
+                    </div>
+                  </div>
+
+                  <div class="mb-3">
+                    <label for="tenant-gp-dest" class="form-label small fw-semibold">Destination Address / Location <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="tenant-gp-dest" placeholder="e.g. Friend's place / Home / Office" required />
+                  </div>
+
+                  <div class="mb-3">
+                    <label for="tenant-gp-purpose" class="form-label small fw-semibold">Purpose of Night-Out / Travel</label>
+                    <input type="text" class="form-control form-control-sm" id="tenant-gp-purpose" placeholder="e.g. Study session / Project / Family visit" />
+                  </div>
+
+                  <div class="mb-3">
+                    <label for="tenant-gp-guardian" class="form-label small fw-semibold">Parent / Guardian Contact Phone</label>
+                    <input type="tel" class="form-control form-control-sm font-monospace" id="tenant-gp-guardian" placeholder="10-digit mobile number" />
+                  </div>
+
+                  <div class="mb-3">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="tenant-gp-consent" checked />
+                      <label class="form-check-label small text-muted" for="tenant-gp-consent">
+                        I confirm my parents/guardians are aware of this leave and I agree to PG curfew rules.
+                      </label>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn btn-warning btn-sm w-100 rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm" id="btnSubmitTenantGatePass">
+                    <i class="bi bi-send-check"></i>
+                    <span>Generate Authorized Gate Pass</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pass History & Security Register -->
+          <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-clock-history fs-5 text-primary"></i>
+                  <h6 class="fw-bold mb-0 text-dark">My Movement History & Passes</h6>
+                </div>
+                <button type="button" class="btn btn-light btn-sm border rounded-pill px-3" onclick="TenantPortal.loadGatePasses()">
+                  <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                      <tr class="small text-muted" style="font-size: 0.72rem;">
+                        <th class="ps-3">Pass Code</th>
+                        <th>Type & Schedule</th>
+                        <th>Status</th>
+                        <th>Gate Punch</th>
+                        <th class="pe-3 text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tenantGatePassesTableBody">
+                      <tr>
+                        <td colspan="5" class="text-center py-4 text-muted small">Loading gate passes...</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -1939,6 +2068,64 @@
           <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
           <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
             <i class="bi bi-printer me-1"></i> Print / Save PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resident Digital Gate Pass Modal -->
+  <div class="modal fade" id="tenantDigitalPassModal" tabindex="-1" aria-labelledby="tenantDigitalPassModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header bg-dark text-white rounded-top-4">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-qr-code text-warning fs-5"></i>
+            <h6 class="modal-title fw-bold mb-0" id="tenantDigitalPassModalLabel">Security Gate Clearance Pass</h6>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4 text-center">
+          <div class="bg-light border rounded-4 p-3 mb-3">
+            <div class="text-uppercase small text-muted fw-bold mb-1" style="letter-spacing: 1px;">Security Pass Code</div>
+            <div class="display-6 font-monospace fw-bold text-dark" id="tpass-code">NOP-XXXXXX</div>
+            <div class="mt-2" id="tpass-status-badge"></div>
+          </div>
+
+          <h5 class="fw-bold text-dark mb-1" id="tpass-resident-name">-</h5>
+          <div class="small text-muted mb-3" id="tpass-room-info">-</div>
+
+          <div class="card bg-light border-0 rounded-3 p-3 text-start small mb-3">
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted">Movement:</span>
+              <strong class="text-dark" id="tpass-type">-</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted">Departure:</span>
+              <strong class="text-dark" id="tpass-departure">-</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted">Curfew Deadline:</span>
+              <strong class="text-danger" id="tpass-return">-</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted">Destination:</span>
+              <span class="text-dark text-truncate" id="tpass-destination" style="max-width: 200px;">-</span>
+            </div>
+            <div class="d-flex justify-content-between py-1">
+              <span class="text-muted">Gate Verification:</span>
+              <span class="text-success fw-semibold" id="tpass-exit-in">-</span>
+            </div>
+          </div>
+
+          <div class="small text-muted font-monospace">
+            Show this token to the gate security guard for exit / entry scan.
+          </div>
+        </div>
+        <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print / Screenshot
           </button>
         </div>
       </div>

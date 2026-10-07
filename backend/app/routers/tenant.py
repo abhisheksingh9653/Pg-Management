@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.database import get_db
@@ -22,12 +22,15 @@ from app.models.staff import HousekeepingRequest, StaffMember
 from app.models.asset import PGAsset
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
+from app.models.gate_pass import ResidentGatePass
 from app.schemas.asset import AssetResponse, TenantAssetReport
 from app.schemas.parcel import ParcelResponse
 from app.schemas.onboarding import OnboardingResponse, OnboardingUpdate, PoliceFormResponse
+from app.schemas.gate_pass import TenantGatePassCreate, GatePassResponse
 from app.routers.assets import serialize_asset
 from app.routers.parcels import serialize_parcel
 from app.routers.onboarding import serialize_onboarding
+from app.routers.gate_passes import _enrich_gate_pass
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
 from app.schemas.staff import (
     HousekeepingRequestCreate,
@@ -1313,6 +1316,122 @@ def get_tenant_police_form(
         declaration_text=declaration_text,
         digital_compliance_hash=compliance_hash,
     )
+
+
+# ============================================================================
+# TENANT GATE PASSES & NIGHT-OUT LEAVE REQUESTS
+# ============================================================================
+
+@router.get("/gate-passes", response_model=List[GatePassResponse])
+def get_tenant_gate_passes(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns all gate pass requests and movement history for the authenticated resident.
+    """
+    passes = (
+        db.query(ResidentGatePass)
+        .options(joinedload(ResidentGatePass.customer), joinedload(ResidentGatePass.pg))
+        .filter(ResidentGatePass.customer_id == current_tenant.id)
+        .order_by(ResidentGatePass.departure_datetime.desc())
+        .all()
+    )
+    return [_enrich_gate_pass(p) for p in passes]
+
+
+@router.post("/gate-passes", response_model=GatePassResponse, status_code=status.HTTP_201_CREATED)
+def apply_tenant_gate_pass(
+    pass_in: TenantGatePassCreate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Submit a night-out, late curfew, or weekend leave pass request.
+    Generates an authorized digital pass token immediately with QR/security pass code.
+    """
+    if pass_in.departure_datetime >= pass_in.expected_return_datetime:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Expected return time must be after scheduled departure time.",
+        )
+
+    guardian_phone = pass_in.guardian_contact or current_tenant.emergency_contact_phone
+
+    new_pass = ResidentGatePass(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        pass_type=pass_in.pass_type,
+        departure_datetime=pass_in.departure_datetime,
+        expected_return_datetime=pass_in.expected_return_datetime,
+        destination_address=pass_in.destination_address,
+        purpose=pass_in.purpose,
+        guardian_contact=guardian_phone,
+        guardian_notified=pass_in.guardian_notified,
+        status="Approved",
+        approved_by="Resident Self-Service (Auto-Verified)",
+        gate_security_notes=None,
+    )
+    db.add(new_pass)
+    db.commit()
+    db.refresh(new_pass)
+
+    return _enrich_gate_pass(new_pass)
+
+
+@router.get("/gate-passes/{pass_id}/digital-pass", response_model=GatePassResponse)
+def get_tenant_digital_gate_pass(
+    pass_id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns resident digital gate pass with pass code token, security clearance, and timing.
+    """
+    p = (
+        db.query(ResidentGatePass)
+        .options(joinedload(ResidentGatePass.customer), joinedload(ResidentGatePass.pg))
+        .filter(ResidentGatePass.id == pass_id, ResidentGatePass.customer_id == current_tenant.id)
+        .first()
+    )
+    if not p:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Gate pass not found.",
+        )
+    return _enrich_gate_pass(p)
+
+
+@router.delete("/gate-passes/{pass_id}")
+def cancel_tenant_gate_pass(
+    pass_id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel a pending or upcoming gate pass before departure.
+    """
+    p = (
+        db.query(ResidentGatePass)
+        .filter(ResidentGatePass.id == pass_id, ResidentGatePass.customer_id == current_tenant.id)
+        .first()
+    )
+    if not p:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Gate pass not found.",
+        )
+
+    if p.status in ("Out (Active)", "Returned", "Curfew Breach"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot cancel gate pass with status '{p.status}'. Please contact gate security.",
+        )
+
+    p.status = "Cancelled"
+    db.commit()
+    return {"message": "Gate pass cancelled successfully.", "id": pass_id}
+
 
 
 

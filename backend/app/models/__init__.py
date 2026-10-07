@@ -15,6 +15,7 @@ from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPaymen
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
+from app.models.gate_pass import ResidentGatePass
 
 __all__ = [
     "User",
@@ -41,5 +42,6 @@ __all__ = [
     "AssetAuditItem",
     "PGParcel",
     "TenantOnboarding",
+    "ResidentGatePass",
 ]
 

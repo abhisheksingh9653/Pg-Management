@@ -2,7 +2,7 @@
 Automated End-to-End Simulation Script
 Verifies all backend endpoints, authentication flows, and frontend static assets.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import json
 import sys
 import urllib.request
@@ -1402,8 +1402,133 @@ def main():
     assert "Koramangala Police Station" in str(csv_onboard)
     print(f"  [PASS] Exported Police Verification Register CSV: Verified resident record in CSV export ({len(str(csv_onboard))} bytes)")
 
+    # =========================================================================
+    # STEP 23: Resident Gate Pass, Curfew Monitoring, Digital Night-Out /
+    #          Weekend Leave Passes & Security Movement Register
+    # =========================================================================
+    print("\n>>> STEP 23: Resident Gate Pass, Curfew Monitoring & Security Movement Register")
+
+    # A. Admin queries gate pass dashboard stats ribbon
+    status, gp_stats = request(f"{BACKEND_BASE}/gate-passes/stats?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Fetch gate pass stats failed: {gp_stats}"
+    assert "total_active_outside" in gp_stats
+    assert "curfew_breaches" in gp_stats
+    assert "today_requests" in gp_stats
+    assert "pending_approval" in gp_stats
+    assert "total_returned_history" in gp_stats
+    print(f"  [PASS] Gate Pass Stats Ribbon: Outside={gp_stats.get('total_active_outside')}, Breaches={gp_stats.get('curfew_breaches')}, Today Requests={gp_stats.get('today_requests')}, Pending={gp_stats.get('pending_approval')}, Returned={gp_stats.get('total_returned_history')}")
+
+    # B. Admin/Warden issues a new resident gate pass for Aarav Sharma
+    dep_time = (datetime.utcnow() + timedelta(hours=1)).isoformat()
+    ret_time = (datetime.utcnow() + timedelta(hours=12)).isoformat()
+    admin_pass_payload = {
+        "pg_id": aarav_pg_id,
+        "customer_id": aarav_customer_id,
+        "pass_type": "Night Out",
+        "departure_datetime": dep_time,
+        "expected_return_datetime": ret_time,
+        "destination_address": "Indiranagar, Bangalore",
+        "purpose": "Friend's birthday dinner and overnight stay",
+        "guardian_contact": "9876599999",
+        "guardian_notified": True,
+        "status": "Approved",
+        "notes": "Approved by warden with guardian consent verification."
+    }
+    status, created_admin_pass = request(f"{BACKEND_BASE}/gate-passes", method="POST", data=admin_pass_payload, headers=auth_headers)
+    assert status == 201, f"Admin create gate pass failed: {created_admin_pass}"
+    admin_pass_id = created_admin_pass.get("id")
+    admin_pass_code = created_admin_pass.get("pass_code")
+    assert admin_pass_code is not None and admin_pass_code.startswith("NOP-"), f"Invalid pass code: {admin_pass_code}"
+    assert created_admin_pass.get("status") == "Approved"
+    print(f"  [PASS] Admin Issued Gate Pass #{admin_pass_id}: Code='{admin_pass_code}', Type='{created_admin_pass.get('pass_type')}', Status='{created_admin_pass.get('status')}'")
+
+    # C. Security Guard verifies pass code at the gate (Fast barcode / token lookup)
+    verify_payload = {"pass_code": admin_pass_code}
+    status, verified_pass = request(f"{BACKEND_BASE}/gate-passes/verify-code", method="POST", data=verify_payload, headers=auth_headers)
+    assert status == 200, f"Verify gate pass code failed: {verified_pass}"
+    assert verified_pass.get("id") == admin_pass_id
+    assert verified_pass.get("pass_code") == admin_pass_code
+    assert verified_pass.get("customer_name") == aarav_profile.get("name")
+    print(f"  [PASS] Security Gate Code Verification: Verified pass '{admin_pass_code}' for resident '{verified_pass.get('customer_name')}'")
+
+    # D. Security Guard records Resident Departure (Punch OUT)
+    punch_out_payload = {
+        "action": "punch_out",
+        "notes": "Left through Gate 1 on motorcycle KA-05-AB-1234"
+    }
+    status, punch_out_resp = request(f"{BACKEND_BASE}/gate-passes/{admin_pass_id}/punch", method="POST", data=punch_out_payload, headers=auth_headers)
+    assert status == 200, f"Punch OUT failed: {punch_out_resp}"
+    assert punch_out_resp.get("status") == "Out (Active)"
+    assert punch_out_resp.get("actual_exit_at") is not None
+    print(f"  [PASS] Gate Movement Record (PUNCH OUT): Status='{punch_out_resp.get('status')}', Exit Time={punch_out_resp.get('actual_exit_at')}")
+
+    # E. Security Guard records Resident Safe Return (Punch IN)
+    punch_in_payload = {
+        "action": "punch_in",
+        "notes": "Returned safely before curfew limit"
+    }
+    status, punch_in_resp = request(f"{BACKEND_BASE}/gate-passes/{admin_pass_id}/punch", method="POST", data=punch_in_payload, headers=auth_headers)
+    assert status == 200, f"Punch IN failed: {punch_in_resp}"
+    assert punch_in_resp.get("status") == "Returned"
+    assert punch_in_resp.get("actual_return_at") is not None
+    print(f"  [PASS] Gate Movement Record (PUNCH IN): Status='{punch_in_resp.get('status')}', Return Time={punch_in_resp.get('actual_return_at')}")
+
+    # F. Resident Portal: Aarav applies for a Weekend Leave pass
+    tenant_dep = (datetime.utcnow() + timedelta(days=2)).isoformat()
+    tenant_ret = (datetime.utcnow() + timedelta(days=4)).isoformat()
+    tenant_pass_payload = {
+        "pass_type": "Weekend Leave",
+        "departure_datetime": tenant_dep,
+        "expected_return_datetime": tenant_ret,
+        "destination_address": "#104 Green Valley, Jaipur, Rajasthan",
+        "purpose": "Visiting family for festival weekend",
+        "guardian_contact": "9876588888",
+        "guardian_notified": True,
+        "notes": "Flight tickets booked. Departing Saturday morning."
+    }
+    status, tenant_applied_pass = request(f"{BACKEND_BASE}/tenant/gate-passes", method="POST", data=tenant_pass_payload, headers=aarav_headers)
+    assert status == 201, f"Resident apply gate pass failed: {tenant_applied_pass}"
+    tenant_pass_id = tenant_applied_pass.get("id")
+    tenant_pass_code = tenant_applied_pass.get("pass_code")
+    assert tenant_pass_id is not None
+    assert tenant_pass_code is not None and tenant_pass_code.startswith("NOP-")
+    assert tenant_applied_pass.get("status") == "Approved"
+    print(f"  [PASS] Resident Portal Leave Application: Aarav booked Weekend Pass #{tenant_pass_id} ('{tenant_pass_code}') with instant authorization")
+
+    # G. Resident Portal: Aarav retrieves his movement history & active passes
+    status, tenant_passes = request(f"{BACKEND_BASE}/tenant/gate-passes", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch gate passes failed: {tenant_passes}"
+    assert isinstance(tenant_passes, list)
+    assert any(p.get("id") == tenant_pass_id for p in tenant_passes)
+    print(f"  [PASS] Resident Movement Register: Aarav successfully retrieved {len(tenant_passes)} movement history records")
+
+    # H. Resident Portal: Aarav views his Digital Clearance Pass Token
+    status, digital_pass = request(f"{BACKEND_BASE}/tenant/gate-passes/{tenant_pass_id}/digital-pass", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch digital pass failed: {digital_pass}"
+    assert digital_pass.get("pass_code") == tenant_pass_code
+    assert digital_pass.get("status") == "Approved"
+    assert digital_pass.get("customer_name") == aarav_profile.get("name")
+    print(f"  [PASS] Resident Digital Clearance Pass: Verified authorized badge token '{tenant_pass_code}' with security details")
+
+    # I. Resident Portal: Aarav cancels upcoming weekend leave pass
+    status, cancel_resp = request(f"{BACKEND_BASE}/tenant/gate-passes/{tenant_pass_id}", method="DELETE", headers=aarav_headers)
+    assert status == 200, f"Tenant cancel gate pass failed: {cancel_resp}"
+    print(f"  [PASS] Resident Cancellation: Aarav successfully cancelled upcoming pass #{tenant_pass_id}")
+
+    # J. Admin Exports Security Movement Register CSV
+    status, csv_passes = request(f"{BACKEND_BASE}/gate-passes/export?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export gate passes CSV failed"
+    assert "Aarav Sharma" in str(csv_passes)
+    assert admin_pass_code in str(csv_passes)
+    print(f"  [PASS] Exported Security Movement Register CSV: Verified resident pass record in CSV export ({len(str(csv_passes))} bytes)")
+
+    # K. Cleanup Test Gate Pass
+    status, del_gp = request(f"{BACKEND_BASE}/gate-passes/{admin_pass_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete gate pass failed: {del_gp}"
+    print(f"  [PASS] Cleaned up Test Gate Pass Record #{admin_pass_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 22 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 23 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

@@ -206,6 +206,27 @@ const TenantPortal = {
         this.loadTenantOnboarding();
       });
     }
+
+    // Gate Pass & Night-Out Tab Refresh
+    const gatePassTabBtn = document.getElementById("nav-tenant-gatepass-tab");
+    if (gatePassTabBtn) {
+      gatePassTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadGatePasses();
+      });
+    }
+
+    // Submit Tenant Gate Pass Request
+    const gatePassForm = document.getElementById("tenantGatePassForm");
+    if (gatePassForm) {
+      gatePassForm.addEventListener("submit", (e) => this.handleApplyGatePass(e));
+      const now = new Date();
+      const tonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0, 0);
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8, 0, 0);
+      const depInput = document.getElementById("tenant-gp-dep");
+      const retInput = document.getElementById("tenant-gp-ret");
+      if (depInput && !depInput.value) depInput.value = this.toLocalISO(tonight);
+      if (retInput && !retInput.value) retInput.value = this.toLocalISO(tomorrow);
+    }
   },
 
   getToken() {
@@ -363,6 +384,7 @@ const TenantPortal = {
       this.loadTenantHousekeeping(),
       this.loadTenantParcels(),
       this.loadTenantOnboarding(),
+      this.loadGatePasses(),
     ]);
   },
 
@@ -2530,6 +2552,301 @@ const TenantPortal = {
     return { icon: "bi bi-box2-heart-fill", bg: "#f1f5f9", color: "#475569" };
   },
 
+  // =========================================================================
+  // GATE PASSES & NIGHT-OUT LEAVE (MILESTONE 23)
+  // =========================================================================
+
+  toLocalISO(date) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  },
+
+  async loadGatePasses() {
+    const tableBody = document.getElementById("tenantGatePassesTableBody");
+    const heroContainer = document.getElementById("tenantActivePassContainer");
+    const badge = document.getElementById("tenantGatePassStatusBadge");
+
+    try {
+      const passes = await this.apiRequest("/tenant/gate-passes");
+      this.renderActivePassCard(passes);
+      this.renderGatePassesTable(passes);
+
+      // Status badge on tab pill
+      if (badge) {
+        const activeOut = passes.find(p => p.status === "Out (Active)" || p.status === "Curfew Breach");
+        const approved = passes.find(p => p.status === "Approved");
+        if (activeOut) {
+          badge.textContent = activeOut.is_overdue || activeOut.status === "Curfew Breach" ? "Curfew Breach" : "Outside";
+          badge.className = activeOut.is_overdue || activeOut.status === "Curfew Breach" ? "badge bg-danger text-white rounded-pill ms-1" : "badge bg-warning text-dark rounded-pill ms-1";
+          badge.classList.remove("d-none");
+        } else if (approved) {
+          badge.textContent = "Pass Ready";
+          badge.className = "badge bg-info text-dark rounded-pill ms-1";
+          badge.classList.remove("d-none");
+        } else {
+          badge.classList.add("d-none");
+        }
+      }
+    } catch (err) {
+      console.error("[TenantPortal] Failed to load gate passes:", err);
+      if (tableBody) {
+        tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger"><i class="bi bi-exclamation-circle me-1"></i>Could not load gate passes.</td></tr>`;
+      }
+    }
+  },
+
+  renderActivePassCard(passes) {
+    const container = document.getElementById("tenantActivePassContainer");
+    if (!container) return;
+
+    // Find any currently Out or upcoming Approved pass
+    const activePass = passes.find(p => p.status === "Out (Active)" || p.status === "Curfew Breach" || p.status === "Approved");
+    if (!activePass) {
+      container.innerHTML = "";
+      container.style.display = "none";
+      return;
+    }
+
+    container.style.display = "block";
+    const isOut = activePass.status === "Out (Active)" || activePass.status === "Curfew Breach";
+    const isBreach = activePass.is_overdue || activePass.status === "Curfew Breach";
+
+    const depStr = new Date(activePass.departure_datetime).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const retStr = new Date(activePass.expected_return_datetime).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+    container.innerHTML = `
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-2" style="background: ${isBreach ? 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' : isOut ? 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)' : 'linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%)'};">
+        <div class="card-body p-4">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge ${isBreach ? 'bg-danger' : isOut ? 'bg-warning text-dark' : 'bg-primary'} font-monospace px-3 py-1 fs-6">
+                  <i class="bi ${isBreach ? 'bi-alarm-fill' : isOut ? 'bi-person-walking' : 'bi-shield-check'} me-1"></i>${activePass.pass_code}
+                </span>
+                <span class="badge ${isBreach ? 'bg-danger-subtle text-danger border border-danger' : isOut ? 'bg-warning-subtle text-dark border border-warning' : 'bg-success-subtle text-success border border-success'}">
+                  ${isBreach ? 'CURFEW BREACH - RETURN IMMEDIATELY' : isOut ? 'CURRENTLY OUTSIDE PG' : 'APPROVED - READY FOR GATE SCAN'}
+                </span>
+              </div>
+              <h5 class="fw-bold text-dark mb-1">${this.escapeHtml(activePass.pass_type)}</h5>
+              <div class="small text-muted mb-1">
+                <span>Destination: <strong>${this.escapeHtml(activePass.destination_address || 'In-City')}</strong></span>
+                <span class="mx-2">•</span>
+                <span>Purpose: <em>${this.escapeHtml(activePass.purpose || 'Personal')}</em></span>
+              </div>
+              <div class="small text-dark mt-2">
+                <i class="bi bi-clock me-1 text-primary"></i>Out: <strong>${depStr}</strong>
+                <span class="mx-2">|</span>
+                <i class="bi bi-exclamation-circle me-1 ${isBreach ? 'text-danger fw-bold' : 'text-secondary'}"></i>Curfew Deadline: <strong class="${isBreach ? 'text-danger' : 'text-dark'}">${retStr}</strong>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-dark btn-sm rounded-pill px-4 fw-semibold shadow-sm" onclick="TenantPortal.openTenantDigitalPass(${activePass.id})">
+                <i class="bi bi-qr-code me-1"></i>View Digital Pass
+              </button>
+              ${activePass.status === "Approved" ? `
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="TenantPortal.cancelGatePass(${activePass.id})">
+                  <i class="bi bi-x-circle me-1"></i>Cancel Pass
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderGatePassesTable(passes) {
+    const tableBody = document.getElementById("tenantGatePassesTableBody");
+    if (!tableBody) return;
+
+    if (!passes || passes.length === 0) {
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center py-4 text-muted">
+            <i class="bi bi-ticket-perforated fs-4 d-block mb-1 text-secondary opacity-50"></i>
+            No gate pass requests yet. Submit a night-out request using the form on the left.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tableBody.innerHTML = passes.map(p => {
+      let statusBadge = `<span class="badge bg-secondary-subtle text-secondary">${this.escapeHtml(p.status)}</span>`;
+      if (p.is_overdue || p.status === "Curfew Breach") {
+        statusBadge = `<span class="badge bg-danger shadow-sm"><i class="bi bi-alarm-fill me-1"></i>Curfew Breach</span>`;
+      } else if (p.status === "Out (Active)") {
+        statusBadge = `<span class="badge bg-warning text-dark"><i class="bi bi-person-walking me-1"></i>Out (Active)</span>`;
+      } else if (p.status === "Approved") {
+        statusBadge = `<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-check-circle me-1"></i>Approved</span>`;
+      } else if (p.status === "Returned") {
+        statusBadge = `<span class="badge bg-success-subtle text-success"><i class="bi bi-house-check me-1"></i>Returned</span>`;
+      } else if (p.status === "Cancelled") {
+        statusBadge = `<span class="badge bg-light text-muted border">Cancelled</span>`;
+      }
+
+      const dep = new Date(p.departure_datetime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      const ret = new Date(p.expected_return_datetime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+      const punchStr = p.actual_exit_at 
+        ? `<div class="small text-muted">Exit: ${new Date(p.actual_exit_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</div>` 
+        : '<div class="small text-muted fst-italic">Pending exit</div>';
+
+      const returnStr = p.actual_return_at
+        ? `<div class="small text-success">Back: ${new Date(p.actual_return_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</div>`
+        : '';
+
+      return `
+        <tr class="${p.is_overdue ? 'table-danger' : ''}">
+          <td class="ps-3">
+            <span class="badge bg-dark font-monospace">${this.escapeHtml(p.pass_code)}</span>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark small">${this.escapeHtml(p.pass_type)}</div>
+            <div class="small text-muted" style="font-size: 0.72rem;">Out: ${dep} | Due: ${ret}</div>
+          </td>
+          <td>${statusBadge}</td>
+          <td>${punchStr}${returnStr}</td>
+          <td class="pe-3 text-end">
+            <button class="btn btn-outline-primary btn-sm rounded-pill px-3 py-0" style="font-size: 0.75rem;" onclick="TenantPortal.openTenantDigitalPass(${p.id})">
+              <i class="bi bi-qr-code me-1"></i>Pass Slip
+            </button>
+            ${p.status === "Approved" ? `
+              <button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 ms-1" style="font-size: 0.75rem;" title="Cancel Pass" onclick="TenantPortal.cancelGatePass(${p.id})">
+                <i class="bi bi-x"></i>
+              </button>
+            ` : ''}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  },
+
+  async handleApplyGatePass(e) {
+    e.preventDefault();
+    const type = document.getElementById("tenant-gp-type").value;
+    const dep = document.getElementById("tenant-gp-dep").value;
+    const ret = document.getElementById("tenant-gp-ret").value;
+    const dest = document.getElementById("tenant-gp-dest").value.trim();
+    const purpose = document.getElementById("tenant-gp-purpose").value.trim();
+    const guardian = document.getElementById("tenant-gp-guardian").value.trim();
+    const consent = document.getElementById("tenant-gp-consent").checked;
+    const submitBtn = document.getElementById("btnSubmitTenantGatePass");
+
+    if (!dep || !ret) {
+      this.showToast("Please enter departure and expected return times.", "warning");
+      return;
+    }
+
+    if (new Date(dep) >= new Date(ret)) {
+      this.showToast("Return deadline must be after departure time.", "warning");
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const payload = {
+        pass_type: type,
+        departure_datetime: dep,
+        expected_return_datetime: ret,
+        destination_address: dest,
+        purpose: purpose || null,
+        guardian_contact: guardian || null,
+        guardian_notified: consent,
+      };
+
+      const res = await this.apiRequest("/tenant/gate-passes", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      this.showToast(`Gate Pass ${res.pass_code} issued successfully!`, "success");
+      document.getElementById("tenantGatePassForm").reset();
+
+      // Reset default timing for next request
+      const now = new Date();
+      const tonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0, 0);
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8, 0, 0);
+      document.getElementById("tenant-gp-dep").value = this.toLocalISO(tonight);
+      document.getElementById("tenant-gp-ret").value = this.toLocalISO(tomorrow);
+
+      await this.loadGatePasses();
+      this.openTenantDigitalPass(res.id);
+    } catch (err) {
+      this.showToast(err.message || "Failed to issue gate pass.", "danger");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  async cancelGatePass(passId) {
+    if (!confirm("Are you sure you want to cancel this gate pass?")) return;
+
+    try {
+      await this.apiRequest(`/tenant/gate-passes/${passId}`, {
+        method: "DELETE",
+      });
+      this.showToast("Gate pass cancelled successfully.", "info");
+      await this.loadGatePasses();
+    } catch (err) {
+      this.showToast(err.message || "Failed to cancel gate pass.", "danger");
+    }
+  },
+
+  async openTenantDigitalPass(passId) {
+    try {
+      const pass = await this.apiRequest(`/tenant/gate-passes/${passId}/digital-pass`);
+
+      document.getElementById("tpass-code").textContent = pass.pass_code;
+      document.getElementById("tpass-resident-name").textContent = pass.customer_name;
+      document.getElementById("tpass-room-info").textContent = `Room ${pass.customer_room || 'N/A'} (Bed ${pass.customer_bed || '1'}) • ${pass.pg_name || 'PG'}`;
+      document.getElementById("tpass-type").textContent = pass.pass_type;
+
+      const dep = new Date(pass.departure_datetime).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const ret = new Date(pass.expected_return_datetime).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+      document.getElementById("tpass-departure").textContent = dep;
+      document.getElementById("tpass-return").textContent = ret;
+      document.getElementById("tpass-destination").textContent = pass.destination_address || "Local";
+
+      const statusBadge = document.getElementById("tpass-status-badge");
+      if (statusBadge) {
+        if (pass.is_overdue || pass.status === "Curfew Breach") {
+          statusBadge.innerHTML = `<span class="badge bg-danger fs-6 px-3 py-1"><i class="bi bi-alarm-fill me-1"></i>Curfew Breach</span>`;
+        } else if (pass.status === "Out (Active)") {
+          statusBadge.innerHTML = `<span class="badge bg-warning text-dark fs-6 px-3 py-1"><i class="bi bi-person-walking me-1"></i>Out (Active)</span>`;
+        } else if (pass.status === "Approved") {
+          statusBadge.innerHTML = `<span class="badge bg-success fs-6 px-3 py-1"><i class="bi bi-check-circle me-1"></i>Authorized Clearance</span>`;
+        } else if (pass.status === "Returned") {
+          statusBadge.innerHTML = `<span class="badge bg-primary fs-6 px-3 py-1"><i class="bi bi-house-check me-1"></i>Safely Returned</span>`;
+        } else {
+          statusBadge.innerHTML = `<span class="badge bg-secondary fs-6 px-3 py-1">${pass.status}</span>`;
+        }
+      }
+
+      const punchEl = document.getElementById("tpass-exit-in");
+      if (punchEl) {
+        if (pass.actual_return_at) {
+          punchEl.textContent = `Completed: Back at ${new Date(pass.actual_return_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+        } else if (pass.actual_exit_at) {
+          punchEl.textContent = `Exit Logged: ${new Date(pass.actual_exit_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+        } else {
+          punchEl.textContent = "Security Gate Punch Pending";
+        }
+      }
+
+      const modalEl = document.getElementById("tenantDigitalPassModal");
+      if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+      }
+    } catch (err) {
+      this.showToast(err.message || "Failed to load digital pass details.", "danger");
+    }
+  },
+
   escapeHtml(str) {
     if (str === null || str === undefined) return "";
     return String(str)
@@ -2545,6 +2862,7 @@ const TenantPortal = {
 window.loadTenantUtilities = () => TenantPortal.loadTenantUtilities();
 window.loadTenantParcels = () => TenantPortal.loadTenantParcels();
 window.loadTenantOnboarding = () => TenantPortal.loadTenantOnboarding();
+window.loadTenantGatePasses = () => TenantPortal.loadGatePasses();
 
 // Auto-initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {
