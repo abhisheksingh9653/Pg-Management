@@ -427,6 +427,22 @@
             <span class="badge bg-info rounded-pill ms-1" id="accessNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2 py-2 px-3 fw-medium"
+            id="nav-laundry-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-laundry"
+            type="button"
+            role="tab"
+            aria-controls="nav-laundry"
+            aria-selected="false"
+          >
+            <i class="bi bi-droplet-half fs-6 text-primary"></i>
+            <span>Laundry & Linen</span>
+            <span class="badge bg-primary rounded-pill ms-1" id="laundryNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -4819,6 +4835,268 @@
                 </ul>
               </div>
             </div>
+          </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB PANE: Smart Laundry, Linen Exchange & Valet Concierge Desk -->
+    <!-- ============================================================== -->
+    <div class="tab-pane fade" id="nav-laundry" role="tabpanel" aria-labelledby="nav-laundry-tab" tabindex="0">
+      <!-- Section Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="fw-bold mb-0 text-dark">Smart Laundry & Valet Concierge Desk</h4>
+            <span class="badge bg-primary rounded-pill px-2 py-1">Wash Quotas & Linen Roster</span>
+          </div>
+          <p class="text-muted small mb-0 mt-1">
+            Barcode bag tracking, 5-stage wash pipeline, monthly free quota allowance enforcement, 1-click financial ledger billing, and linen exchange cycle roster.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-file-earmark-arrow-down fs-6"></i>
+              <span>Export CSV</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+              <li><a class="dropdown-item small" href="#" onclick="if(window.laundryManager) window.laundryManager.exportCSV('orders');"><i class="bi bi-droplet-half me-2"></i>Export Laundry Batches</a></li>
+              <li><a class="dropdown-item small" href="#" onclick="if(window.laundryManager) window.laundryManager.exportCSV('linen');"><i class="bi bi-calendar-check me-2"></i>Export Linen Registry</a></li>
+              <li><a class="dropdown-item small" href="#" onclick="if(window.laundryManager) window.laundryManager.exportCSV('quotas');"><i class="bi bi-pie-chart me-2"></i>Export Wash Quotas</a></li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-3 border d-flex align-items-center gap-1" onclick="if(window.laundryManager) window.laundryManager.init();">
+            <i class="bi bi-arrow-clockwise fs-6"></i>
+            <span>Refresh</span>
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#recordLinenModal">
+            <i class="bi bi-calendar-plus-fill fs-6"></i>
+            <span>Record Linen Exchange</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#createLaundryOrderModal">
+            <i class="bi bi-plus-circle-fill fs-6"></i>
+            <span>New Laundry Intake</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Metric Ribbon -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Active Bags</span>
+              <div class="rounded-3 p-1 bg-primary-subtle text-primary">
+                <i class="bi bi-bag-check-fill fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-dark mb-0 mt-1" id="laundryActiveBags">0</h3>
+            <span class="text-muted small">In pipeline</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">In Wash Cycle</span>
+              <div class="rounded-3 p-1 bg-info-subtle text-info">
+                <i class="bi bi-droplet-half fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-info-emphasis mb-0 mt-1" id="laundryInWash">0</h3>
+            <span class="text-muted small">Washing / Drying</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Ready for Pickup</span>
+              <div class="rounded-3 p-1 bg-warning-subtle text-warning">
+                <i class="bi bi-box-seam-fill fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-warning-emphasis mb-0 mt-1" id="laundryReadyPickup">0</h3>
+            <span class="text-muted small">At valet concierge</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Delivered Today</span>
+              <div class="rounded-3 p-1 bg-success-subtle text-success">
+                <i class="bi bi-check2-circle fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-success mb-0 mt-1" id="laundryDeliveredToday">0</h3>
+            <span class="text-muted small">Handed to resident</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Linen Due</span>
+              <div class="rounded-3 p-1 bg-danger-subtle text-danger">
+                <i class="bi bi-clock-history fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-danger mb-0 mt-1" id="laundryLinenDue">0</h3>
+            <span class="text-muted small">Pending exchange</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Ledger Revenue</span>
+              <div class="rounded-3 p-1 bg-primary-subtle text-primary">
+                <i class="bi bi-cash-stack fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-primary mb-0 mt-1" id="laundryBilledRevenue">₹0</h3>
+            <span class="text-muted small">Over-quota & charges</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & Filter Toolbar -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+          <div class="row g-2 align-items-center">
+            <!-- Property Filter -->
+            <div class="col-md-3">
+              <select id="laundryPropertyFilter" class="form-select form-select-sm">
+                <option value="">All Properties</option>
+              </select>
+            </div>
+
+            <!-- Sub-Desk Switcher -->
+            <div class="col-md-5 d-flex gap-2 justify-content-center flex-wrap">
+              <button type="button" class="btn btn-primary laundry-subnav-btn rounded-pill px-3 py-1 fw-semibold active" data-view="orders">
+                <i class="bi bi-droplet-half me-1"></i>Laundry Batches
+              </button>
+              <button type="button" class="btn btn-outline-primary laundry-subnav-btn rounded-pill px-3 py-1 fw-semibold" data-view="linen">
+                <i class="bi bi-calendar-check me-1"></i>Linen Roster
+              </button>
+              <button type="button" class="btn btn-outline-primary laundry-subnav-btn rounded-pill px-3 py-1 fw-semibold" data-view="quotas">
+                <i class="bi bi-pie-chart me-1"></i>Wash Quotas
+              </button>
+            </div>
+
+            <!-- Search -->
+            <div class="col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0">
+                  <i class="bi bi-search text-muted"></i>
+                </span>
+                <input
+                  type="text"
+                  id="laundrySearchInput"
+                  class="form-control border-start-0 bg-light"
+                  placeholder="Search order #, bag tag, resident..."
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 mt-2 align-items-center">
+            <div class="col-md-3">
+              <select id="laundryStatusFilter" class="form-select form-select-sm">
+                <option value="All">All Statuses</option>
+                <option value="Intake / Received">Intake / Received</option>
+                <option value="In Washing Machine">In Washing Machine</option>
+                <option value="Drying & Ironing">Drying & Ironing</option>
+                <option value="Ready for Pickup">Ready for Pickup</option>
+                <option value="Delivered / Returned">Delivered / Returned</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <select id="laundryServiceFilter" class="form-select form-select-sm">
+                <option value="All">All Service Types</option>
+                <option value="Wash & Fold">Wash & Fold</option>
+                <option value="Wash & Iron">Wash & Iron</option>
+                <option value="Premium Dry Clean">Premium Dry Clean</option>
+                <option value="Steam Pressing">Steam Pressing</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 1: Laundry Batches -->
+      <div id="laundry-view-orders" class="laundry-subview">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3" style="width: 150px;">Order & Tag</th>
+                  <th>Resident & Room</th>
+                  <th>Service & Pieces</th>
+                  <th>Status & Intake</th>
+                  <th>Quota Calc</th>
+                  <th>Billing</th>
+                  <th>Delivery ETA</th>
+                  <th>Feedback</th>
+                  <th class="pe-3 text-end" style="width: 130px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="laundryOrdersTableBody">
+                <!-- Loaded dynamically by laundry.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 2: Linen Exchange Roster -->
+      <div id="laundry-view-linen" class="laundry-subview d-none">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3" style="width: 140px;">Room & Bed</th>
+                  <th>Resident & PG</th>
+                  <th>Items Issued</th>
+                  <th>Scheduled Cycle</th>
+                  <th>Status</th>
+                  <th>Rating & Staff</th>
+                  <th class="pe-3 text-end" style="width: 150px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="linenTableBody">
+                <!-- Loaded dynamically by laundry.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 3: Resident Wash Quotas -->
+      <div id="laundry-view-quotas" class="laundry-subview d-none">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3">Resident & Room</th>
+                  <th>Billing Month</th>
+                  <th>Allocated Free</th>
+                  <th>Used This Month</th>
+                  <th>Remaining Free</th>
+                  <th style="width: 180px;">Usage Progress</th>
+                  <th class="pe-3">Over-Quota Charges</th>
+                </tr>
+              </thead>
+              <tbody id="laundryQuotasTableBody">
+                <!-- Loaded dynamically by laundry.js -->
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -11715,6 +11993,262 @@
     </div>
   </div>
 
+  <!-- Modal: Create Laundry Order Intake -->
+  <div class="modal fade" id="createLaundryOrderModal" tabindex="-1" aria-labelledby="createLaundryOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="createLaundryOrderForm" autocomplete="off">
+          <div class="modal-header border-bottom-0 pb-0">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-droplet-half fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="createLaundryOrderModalLabel">Register Laundry Bag Intake</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body pt-3">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="lnd-order-pg" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select id="lnd-order-pg" class="form-select form-select-sm" required>
+                  <option value="" disabled selected>Select PG Property</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="lnd-order-customer" class="form-label small fw-semibold">Resident / Bed <span class="text-danger">*</span></label>
+                <select id="lnd-order-customer" class="form-select form-select-sm" required>
+                  <option value="" disabled selected>Select Resident</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-service" class="form-label small fw-semibold">Service Type <span class="text-danger">*</span></label>
+                <select id="lnd-order-service" class="form-select form-select-sm" required>
+                  <option value="Wash & Fold">Wash & Fold</option>
+                  <option value="Wash & Iron" selected>Wash & Iron</option>
+                  <option value="Premium Dry Clean">Premium Dry Clean</option>
+                  <option value="Steam Pressing">Steam Pressing</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-tag" class="form-label small fw-semibold">NFC / Barcode Tag (Optional)</label>
+                <input type="text" class="form-control form-control-sm" id="lnd-order-tag" placeholder="Auto-generated if empty" />
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-weight" class="form-label small fw-semibold">Total Weight (kg) <span class="text-danger">*</span></label>
+                <input type="number" step="0.1" min="0.1" class="form-control form-control-sm" id="lnd-order-weight" value="4.0" required />
+              </div>
+
+              <!-- Physical Piece Breakdown -->
+              <div class="col-12">
+                <div class="p-3 bg-light rounded-3 border">
+                  <label class="form-label small fw-bold text-dark mb-2"><i class="bi bi-tag me-1 text-primary"></i>Physical Item Counts (Pieces)</label>
+                  <div class="row g-2">
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Shirts</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-shirts" value="0" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Pants</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-pants" value="0" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Innerwear</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-innerwear" value="0" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Towels</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-towels" value="0" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Bedsheets</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-bedsheets" value="0" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label class="form-label small text-muted mb-1">Other</label>
+                      <input type="number" min="0" class="form-control form-control-sm" id="lnd-order-other" value="0" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-rate" class="form-label small fw-semibold">Over-Quota Rate (₹/kg)</label>
+                <input type="number" step="1" min="0" class="form-control form-control-sm" id="lnd-order-rate" value="50.0" />
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-extra" class="form-label small fw-semibold">Surcharge / Stain Treat (₹)</label>
+                <input type="number" step="1" min="0" class="form-control form-control-sm" id="lnd-order-extra" value="0.0" />
+              </div>
+
+              <div class="col-md-4">
+                <label for="lnd-order-delivery-date" class="form-label small fw-semibold">Delivery Target Date</label>
+                <input type="date" class="form-control form-control-sm" id="lnd-order-delivery-date" />
+              </div>
+
+              <div class="col-12">
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" id="lnd-order-express" />
+                  <label class="form-check-label small fw-semibold text-dark" for="lnd-order-express">
+                    <i class="bi bi-lightning-charge-fill text-warning me-1"></i>Express Priority Valet (+₹100 surcharge, 24-hr turnaround)
+                  </label>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <label for="lnd-order-notes" class="form-label small fw-semibold">Special Instructions / Fabric Notes</label>
+                <textarea class="form-control form-control-sm" id="lnd-order-notes" rows="2" placeholder="e.g. Delicate silk item, cold wash only..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top-0 pt-0">
+            <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" id="submitLaundryOrderBtn">
+              <i class="bi bi-save me-1"></i>Save Laundry Batch
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Advance Laundry Status Pipeline -->
+  <div class="modal fade" id="updateLaundryStatusModal" tabindex="-1" aria-labelledby="updateLaundryStatusModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="updateLaundryStatusForm" autocomplete="off">
+          <div class="modal-header border-bottom-0 pb-0">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-arrow-repeat fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="updateLaundryStatusModalLabel">Advance Laundry Pipeline Stage</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body pt-3">
+            <div class="p-3 bg-light rounded-3 border mb-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">Order Number:</span>
+                <span class="font-monospace fw-bold text-primary" id="modalStatusOrderNum">-</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="small text-muted">Resident:</span>
+                <span class="fw-semibold text-dark" id="modalStatusResident">-</span>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="statusSelect" class="form-label small fw-semibold">Target Stage <span class="text-danger">*</span></label>
+              <select id="statusSelect" class="form-select form-select-sm" required>
+                <option value="Intake / Received">1. Intake / Received</option>
+                <option value="In Washing Machine">2. In Washing Machine</option>
+                <option value="Drying & Ironing">3. Drying & Ironing</option>
+                <option value="Ready for Pickup">4. Ready for Pickup</option>
+                <option value="Delivered / Returned">5. Delivered / Returned</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="statusNotes" class="form-label small fw-semibold">Stage Transition Notes</label>
+              <textarea class="form-control form-control-sm" id="statusNotes" rows="2" placeholder="e.g. Ironed and packed in valet bag, kept at shelf A-4"></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top-0 pt-0">
+            <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold">
+              <i class="bi bi-check-lg me-1"></i>Update Stage
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Record Linen Exchange -->
+  <div class="modal fade" id="recordLinenModal" tabindex="-1" aria-labelledby="recordLinenModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="recordLinenForm" autocomplete="off">
+          <div class="modal-header border-bottom-0 pb-0">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                <i class="bi bi-calendar-check fs-5"></i>
+              </div>
+              <h5 class="modal-title fw-bold text-dark" id="recordLinenModalLabel">Record Linen Exchange Cycle</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body pt-3">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="linen-pg-select" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select id="linen-pg-select" class="form-select form-select-sm" required>
+                  <option value="" disabled selected>Select PG Property</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="linen-customer-select" class="form-label small fw-semibold">Resident & Bed <span class="text-danger">*</span></label>
+                <select id="linen-customer-select" class="form-select form-select-sm" required>
+                  <option value="" disabled selected>Select Resident</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="linen-date" class="form-label small fw-semibold">Exchange Date</label>
+                <input type="date" class="form-control form-control-sm" id="linen-date" />
+              </div>
+
+              <div class="col-md-6">
+                <label for="linen-status" class="form-label small fw-semibold">Status <span class="text-danger">*</span></label>
+                <select id="linen-status" class="form-select form-select-sm" required>
+                  <option value="Due">Due / Scheduled</option>
+                  <option value="Issued / Replaced">Issued / Replaced</option>
+                  <option value="In Wash Cycle">In Central Wash</option>
+                  <option value="Overdue">Overdue</option>
+                </select>
+              </div>
+
+              <div class="col-12">
+                <label for="linen-items" class="form-label small fw-semibold">Items Issued <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="linen-items" value="1x Bedsheet, 1x Pillow Cover, 1x Bath Towel" required />
+              </div>
+
+              <div class="col-12">
+                <label for="linen-staff" class="form-label small fw-semibold">Housekeeping Staff Handler</label>
+                <input type="text" class="form-control form-control-sm" id="linen-staff" placeholder="e.g. Ramesh K. (Housekeeping)" />
+              </div>
+
+              <div class="col-12">
+                <label for="linen-notes" class="form-label small fw-semibold">Notes / Disinfection Record</label>
+                <textarea class="form-control form-control-sm" id="linen-notes" rows="2" placeholder="e.g. Freshly steam-pressed linen kit provided."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top-0 pt-0">
+            <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold">
+              <i class="bi bi-save me-1"></i>Save Linen Record
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -11745,6 +12279,7 @@
   <script src="js/agreements.js"></script>
   <script src="js/vendors.js"></script>
   <script src="js/access_control.js"></script>
+  <script src="js/laundry.js"></script>
   
   <script>
     // Enforce authentication gate

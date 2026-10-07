@@ -1,5 +1,5 @@
 import hashlib
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 from urllib.parse import quote
 from pydantic import BaseModel
@@ -1759,6 +1759,223 @@ def report_lost_credential(
         "credential_status": cred.status,
         "message": f"Credential '{cred.card_number}' has been blocked immediately to safeguard property security.",
     }
+
+
+# ============================================================================
+# RESIDENT PORTAL: SMART LAUNDRY, LINEN & VALET CONCIERGE
+# ============================================================================
+
+from app.schemas.laundry import TenantPickupRequest, TenantLaundryFeedbackRequest
+
+
+@router.get("/laundry/my-orders")
+def get_my_laundry_orders(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident retrieves list of their laundry orders and status progression.
+    """
+    from app.models.laundry import LaundryOrder
+    orders = (
+        db.query(LaundryOrder)
+        .filter(LaundryOrder.customer_id == current_tenant.id)
+        .order_by(LaundryOrder.intake_date.desc())
+        .all()
+    )
+    results = []
+    for o in orders:
+        results.append({
+            "id": o.id,
+            "order_number": o.order_number,
+            "bag_tag_code": o.bag_tag_code,
+            "service_type": o.service_type,
+            "status": o.status,
+            "total_pieces": o.total_pieces,
+            "total_weight_kg": o.total_weight_kg,
+            "shirt_count": o.shirt_count,
+            "pant_count": o.pant_count,
+            "innerwear_count": o.innerwear_count,
+            "towel_count": o.towel_count,
+            "bedsheet_count": o.bedsheet_count,
+            "other_count": o.other_count,
+            "express_service": o.express_service,
+            "quota_free_applied_kg": o.quota_free_applied_kg,
+            "billable_weight_kg": o.billable_weight_kg,
+            "total_amount": o.total_amount,
+            "payment_status": o.payment_status,
+            "intake_date": o.intake_date.isoformat() if o.intake_date else None,
+            "expected_delivery_date": o.expected_delivery_date.isoformat() if o.expected_delivery_date else None,
+            "actual_delivered_at": o.actual_delivered_at.isoformat() if o.actual_delivered_at else None,
+            "rating": o.rating,
+            "feedback_notes": o.feedback_notes,
+            "notes": o.notes,
+        })
+    return results
+
+
+@router.post("/laundry/request-pickup", status_code=status.HTTP_201_CREATED)
+def request_laundry_pickup(
+    payload: TenantPickupRequest,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident schedules a laundry valet pickup from their room or concierge drop-off.
+    """
+    from app.models.laundry import LaundryOrder, generate_laundry_order_number, generate_bag_tag_code
+    from app.routers.laundry import get_or_create_quota
+
+    pieces = payload.estimated_pieces or 0
+    weight = payload.estimated_weight_kg or 0.0
+
+    # Quota check
+    quota = get_or_create_quota(db, current_tenant.pg_id, current_tenant.id)
+    if weight <= quota.remaining_kg:
+        quota_free = weight
+        billable_weight = 0.0
+        quota.used_kg = round(quota.used_kg + weight, 2)
+        quota.remaining_kg = round(max(0.0, quota.allocated_kg - quota.used_kg), 2)
+    else:
+        quota_free = max(0.0, quota.remaining_kg)
+        billable_weight = round(weight - quota_free, 2)
+        quota.used_kg = round(quota.used_kg + weight, 2)
+        quota.remaining_kg = 0.0
+
+    rate = 50.0
+    extra = 100.0 if payload.express_service else 0.0
+    base_cost = billable_weight * rate
+    total_cost = round(base_cost + extra, 2)
+    payment_stat = "Included in Rent" if total_cost == 0.0 else "Pending Settlement"
+
+    days_ahead = 1 if payload.express_service else 3
+    delivery_date = date.today() + timedelta(days=days_ahead)
+
+    notes = f"Valet Pickup Requested: Slot={payload.pickup_slot}."
+    if payload.special_instructions:
+        notes += f" Notes: {payload.special_instructions}"
+
+    order = LaundryOrder(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        order_number=generate_laundry_order_number(),
+        bag_tag_code=generate_bag_tag_code(),
+        service_type=payload.service_type,
+        status="Intake / Received",
+        total_pieces=pieces,
+        total_weight_kg=weight,
+        express_service=payload.express_service,
+        quota_free_applied_kg=quota_free,
+        billable_weight_kg=billable_weight,
+        rate_per_kg=rate,
+        extra_charges=extra,
+        total_amount=total_cost,
+        payment_status=payment_stat,
+        expected_delivery_date=delivery_date,
+        notes=notes,
+    )
+    if total_cost > 0:
+        quota.extra_spent = round(quota.extra_spent + total_cost, 2)
+
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "status": "success",
+        "message": f"Laundry pickup requested successfully for {payload.pickup_slot}. Bag Tag #{order.bag_tag_code} generated.",
+        "id": order.id,
+        "order_id": order.id,
+        "order_number": order.order_number,
+        "bag_tag_code": order.bag_tag_code,
+        "status_stage": order.status,
+        "expected_delivery_date": order.expected_delivery_date.isoformat(),
+        "total_amount": order.total_amount,
+        "payment_status": order.payment_status,
+    }
+
+
+@router.get("/laundry/quota")
+def get_my_laundry_quota(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident inspects their current monthly free wash quota allowance.
+    """
+    from app.routers.laundry import get_or_create_quota, get_current_month_key
+    month_key = get_current_month_key()
+    quota = get_or_create_quota(db, current_tenant.pg_id, current_tenant.id, month_key)
+    return {
+        "month_year": quota.month_year,
+        "allocated_kg": quota.allocated_kg,
+        "used_kg": quota.used_kg,
+        "remaining_kg": quota.remaining_kg,
+        "extra_spent": quota.extra_spent,
+        "quota_exhausted": quota.remaining_kg <= 0.0,
+    }
+
+
+@router.get("/laundry/linen-schedule")
+def get_my_linen_schedule(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident views their scheduled and past bed linen exchange cycles.
+    """
+    from app.models.laundry import LinenExchange
+    records = (
+        db.query(LinenExchange)
+        .filter(LinenExchange.customer_id == current_tenant.id)
+        .order_by(LinenExchange.cycle_date.desc())
+        .all()
+    )
+    return [
+        {
+            "id": l.id,
+            "room_number": l.room_number,
+            "bed_number": l.bed_number,
+            "cycle_date": l.cycle_date.isoformat(),
+            "items_issued": l.items_issued,
+            "status": l.status,
+            "cleanliness_rating": l.cleanliness_rating,
+            "staff_handler": l.staff_handler,
+            "notes": l.notes,
+        }
+        for l in records
+    ]
+
+
+@router.post("/laundry/{order_id}/feedback")
+def submit_laundry_feedback(
+    order_id: int,
+    payload: TenantLaundryFeedbackRequest,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident submits a 1-5 star quality rating and review for delivered laundry.
+    """
+    from app.models.laundry import LaundryOrder
+    order = db.query(LaundryOrder).filter(
+        LaundryOrder.id == order_id,
+        LaundryOrder.customer_id == current_tenant.id,
+    ).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Laundry order not found")
+
+    order.rating = payload.rating
+    order.feedback_notes = payload.feedback_notes
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Thank you for rating your laundry order #{order.order_number} ({payload.rating} stars).",
+        "rating": order.rating,
+        "feedback_notes": order.feedback_notes,
+    }
+
 
 
 

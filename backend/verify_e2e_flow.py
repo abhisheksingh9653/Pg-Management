@@ -80,6 +80,7 @@ def main():
         "js/agreements.js",
         "js/vendors.js",
         "js/access_control.js",
+        "js/laundry.js",
     ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
@@ -2204,8 +2205,170 @@ def main():
     assert status == 200
     print(f"  [PASS] Cleaned up Test Access Credential #{ac_cred_id} and Device #{ac_dev_id} successfully")
 
+    # =========================================================================
+    # STEP 28: Smart Laundry, Linen Exchange & Valet Concierge Desk
+    # =========================================================================
     print("\n" + "=" * 70)
-    print("ALL 27 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print(">>> STEP 28: Smart Laundry, Linen Exchange & Valet Concierge Desk")
+    print("=" * 70)
+
+    # A. Laundry Desk Stats Check
+    status, lnd_stats = request(f"{BACKEND_BASE}/laundry/stats?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Laundry stats failed: {lnd_stats}"
+    print(f"  [PASS] Laundry Desk Stats: Active Orders={lnd_stats.get('active_orders')}, In Wash={lnd_stats.get('in_wash_cycle')}, Ready={lnd_stats.get('ready_for_pickup')}, Billed Revenue=Rs.{lnd_stats.get('total_billed_amount')}")
+
+    # B. Wash Quotas Inspection
+    status, quotas_list = request(f"{BACKEND_BASE}/laundry/quotas?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Laundry quotas failed: {quotas_list}"
+    print(f"  [PASS] Retrieved {len(quotas_list)} resident wash quota records for PG #{agr_pg_id}")
+
+    # C. Batch Order Intake Registration
+    aarav_cust_id = t_profile.get("id")
+    order_intake_data = {
+        "pg_id": agr_pg_id,
+        "customer_id": aarav_cust_id,
+        "service_type": "Wash & Iron",
+        "shirt_count": 4,
+        "pant_count": 2,
+        "innerwear_count": 3,
+        "towel_count": 1,
+        "bedsheet_count": 0,
+        "other_count": 0,
+        "total_weight_kg": 5.5,
+        "rate_per_kg": 50.0,
+        "extra_charges": 0.0,
+        "express_service": False,
+        "notes": "E2E Automated Batch Intake - Standard Wash"
+    }
+    status, created_order = request(f"{BACKEND_BASE}/laundry/orders", method="POST", data=order_intake_data, headers=auth_headers)
+    assert status == 201, f"Failed to register laundry order: {created_order}"
+    order_id = created_order.get("id")
+    order_num = created_order.get("order_number")
+    tag_code = created_order.get("bag_tag_code")
+    print(f"  [PASS] Laundry Intake Registered: Order #{order_id} ({order_num}) with Barcode Tag '{tag_code}', Weight={created_order.get('total_weight_kg')}kg, Free Quota Applied={created_order.get('quota_free_applied_kg')}kg, Billable={created_order.get('billable_weight_kg')}kg, Amount=Rs.{created_order.get('total_amount')}")
+
+    # D. Register a Second Surcharge Order (Express Priority with Over-Quota Charge)
+    express_intake_data = {
+        "pg_id": agr_pg_id,
+        "customer_id": aarav_cust_id,
+        "service_type": "Premium Dry Clean",
+        "shirt_count": 2,
+        "pant_count": 2,
+        "innerwear_count": 0,
+        "towel_count": 0,
+        "bedsheet_count": 0,
+        "other_count": 0,
+        "total_weight_kg": 15.0,
+        "rate_per_kg": 60.0,
+        "extra_charges": 50.0,
+        "express_service": True,
+        "notes": "E2E Surcharge Order for Financial Ledger Settle"
+    }
+    status, express_order = request(f"{BACKEND_BASE}/laundry/orders", method="POST", data=express_intake_data, headers=auth_headers)
+    assert status == 201, f"Failed to register express laundry order: {express_order}"
+    express_id = express_order.get("id")
+    assert express_order.get("total_amount") > 0, "Express order should have billable amount"
+    print(f"  [PASS] Express Over-Quota Order #{express_id}: Billable Weight={express_order.get('billable_weight_kg')}kg, Surcharge Amount=Rs.{express_order.get('total_amount')}")
+
+    # E. Advance Laundry Pipeline Stage: Intake -> In Washing Machine -> Ready for Pickup
+    status, st_wash = request(f"{BACKEND_BASE}/laundry/orders/{order_id}/status", method="POST", data={"status": "In Washing Machine", "notes": "Loaded in commercial front-loader"}, headers=auth_headers)
+    assert status == 200
+    assert st_wash.get("status") == "In Washing Machine"
+
+    status, st_ready = request(f"{BACKEND_BASE}/laundry/orders/{order_id}/status", method="POST", data={"status": "Ready for Pickup", "notes": "Steam-ironed and packed in valet bag"}, headers=auth_headers)
+    assert status == 200
+    assert st_ready.get("status") == "Ready for Pickup"
+    print(f"  [PASS] Pipeline Stage Transitions Verified: Intake -> In Washing Machine -> Ready for Pickup")
+
+    # F. 1-Click Bill Over-Quota Charges to Financial Ledger
+    ledger_bill_payload = {
+        "payment_mode": "UPI",
+        "notes": "Auto-billed from Front Desk Valet Desk via E2E Flow"
+    }
+    status, ledger_res = request(f"{BACKEND_BASE}/laundry/orders/{express_id}/bill-to-ledger", method="POST", data=ledger_bill_payload, headers=auth_headers)
+    assert status == 200, f"Bill to ledger failed: {ledger_res}"
+    ledger_payment_id = ledger_res.get("ledger_entry_id") or ledger_res.get("payment_id")
+    assert ledger_payment_id is not None, f"Expected payment ID in ledger billing response: {ledger_res}"
+    print(f"  [PASS] 1-Click Ledger Billing Verified: Surcharge Rs.{express_order.get('total_amount')} posted as Payment #{ledger_payment_id}")
+
+    # G. Linen Exchange Cycle Roster
+    linen_payload = {
+        "pg_id": agr_pg_id,
+        "customer_id": aarav_cust_id,
+        "room_number": t_profile.get("room_no") or "101",
+        "bed_number": t_profile.get("bed_no") or "B-1",
+        "items_issued": "2x Bedsheets, 2x Pillow Covers, 1x Bath Towel",
+        "status": "Due",
+        "staff_handler": "Sunil V. (Housekeeping)",
+        "notes": "Weekly scheduled linen change"
+    }
+    status, created_linen = request(f"{BACKEND_BASE}/laundry/linen", method="POST", data=linen_payload, headers=auth_headers)
+    assert status == 201, f"Failed to create linen record: {created_linen}"
+    linen_id = created_linen.get("id")
+    print(f"  [PASS] Linen Exchange Cycle Scheduled: Record #{linen_id} for Room {created_linen.get('room_number')} -> Status='{created_linen.get('status')}'")
+
+    # Update linen to Issued / Replaced
+    status, updated_linen = request(f"{BACKEND_BASE}/laundry/linen/{linen_id}/status", method="PUT", data={"status": "Issued / Replaced", "cleanliness_rating": 5}, headers=auth_headers)
+    assert status == 200
+    assert updated_linen.get("status") == "Issued / Replaced"
+    print(f"  [PASS] Linen Exchange Completed: Marked Issued / Replaced with Cleanliness Rating 5-Stars")
+
+    # H. Resident Portal: Valet Pickup Request, Order Feed, Quota Inspection & Service Feedback
+    # 1. Fetch Resident's personal laundry quota
+    status, tenant_quota = request(f"{BACKEND_BASE}/tenant/laundry/quota", headers=tenant_headers)
+    assert status == 200, f"Resident quota failed: {tenant_quota}"
+    print(f"  [PASS] Resident Portal Quota: Month={tenant_quota.get('month_year')}, Allocated={tenant_quota.get('allocated_kg')}kg, Used={tenant_quota.get('used_kg')}kg, Remaining={tenant_quota.get('remaining_kg')}kg")
+
+    # 2. Resident Valet Pickup Request
+    pickup_req = {
+        "service_type": "Wash & Fold",
+        "estimated_weight_kg": 3.0,
+        "notes": "Please collect bag from room doorstep by 10 AM"
+    }
+    status, req_res = request(f"{BACKEND_BASE}/tenant/laundry/request-pickup", method="POST", data=pickup_req, headers=tenant_headers)
+    assert status == 201, f"Pickup request failed: {req_res}"
+    pickup_order_id = req_res.get("id") or req_res.get("order_id")
+    print(f"  [PASS] Resident Valet Pickup Request Registered: Order #{pickup_order_id} ({req_res.get('order_number')})")
+
+    # 3. Resident Order History Feed
+    status, my_lnd_orders = request(f"{BACKEND_BASE}/tenant/laundry/my-orders", headers=tenant_headers)
+    assert status == 200
+    assert any(o.get("id") == order_id for o in my_lnd_orders)
+    print(f"  [PASS] Resident Portal Orders Feed: Retrieved {len(my_lnd_orders)} personal laundry order(s)")
+
+    # 4. Resident Service Feedback (Rating & Review)
+    feedback_payload = {
+        "rating": 5,
+        "feedback": "Flawless folding and pleasant lavender aroma. Excellent concierge service!"
+    }
+    status, review_res = request(f"{BACKEND_BASE}/tenant/laundry/{order_id}/feedback", method="POST", data=feedback_payload, headers=tenant_headers)
+    assert status == 200, f"Resident feedback failed: {review_res}"
+    assert review_res.get("rating") == 5
+    print(f"  [PASS] Resident Service Feedback: 5-Star rating submitted for Order #{order_id}")
+
+    # I. Export Laundry Batches, Linen, and Quotas CSV
+    status, csv_orders = request(f"{BACKEND_BASE}/laundry/export?export_type=orders&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200
+    assert "Order Number,Bag Tag Code" in str(csv_orders)
+    assert "Resident Name" in str(csv_orders)
+    print(f"  [PASS] Exported Laundry Orders CSV ({len(str(csv_orders))} bytes)")
+
+    status, csv_linen = request(f"{BACKEND_BASE}/laundry/export?export_type=linen&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200
+    assert "ID,PG Name,Resident Name,Room" in str(csv_linen)
+    print(f"  [PASS] Exported Linen Registry CSV ({len(str(csv_linen))} bytes)")
+
+    # J. Cleanup Test Records
+    request(f"{BACKEND_BASE}/laundry/orders/{order_id}", method="DELETE", headers=auth_headers)
+    request(f"{BACKEND_BASE}/laundry/orders/{express_id}", method="DELETE", headers=auth_headers)
+    request(f"{BACKEND_BASE}/laundry/orders/{pickup_order_id}", method="DELETE", headers=auth_headers)
+    request(f"{BACKEND_BASE}/laundry/linen/{linen_id}", method="DELETE", headers=auth_headers)
+    if ledger_payment_id:
+        request(f"{BACKEND_BASE}/payments/{ledger_payment_id}", method="DELETE", headers=auth_headers)
+    print(f"  [PASS] Cleaned up Test Laundry Orders #{order_id}, #{express_id}, #{pickup_order_id}, Linen #{linen_id}, and Payment #{ledger_payment_id}")
+
+    print("\n" + "=" * 70)
+    print("ALL 28 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

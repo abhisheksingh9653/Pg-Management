@@ -20,6 +20,7 @@ from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument
 from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog
 from app.models.access_control import AccessDevice, AccessCredential, AccessLog
+from app.models.laundry import LaundryOrder, LinenExchange, LaundryQuota
 
 __all__ = [
     "User",
@@ -57,6 +58,9 @@ __all__ = [
     "AccessDevice",
     "AccessCredential",
     "AccessLog",
+    "LaundryOrder",
+    "LinenExchange",
+    "LaundryQuota",
 ]
 
 

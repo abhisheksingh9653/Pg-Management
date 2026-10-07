@@ -22,6 +22,7 @@ from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument, compute_digital_seal
 from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog, generate_work_order_number, generate_amc_number
 from app.models.access_control import AccessDevice, AccessCredential, AccessLog
+from app.models.laundry import LaundryOrder, LinenExchange, LaundryQuota
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -1663,6 +1664,188 @@ def seed_access_control_records(db: Session, admin_user: User, pg: PG, customers
         db.commit()
 
 
+def seed_laundry_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed sample laundry orders, linen hygiene cycles, and resident wash quotas."""
+    existing_orders = db.query(LaundryOrder).filter(LaundryOrder.pg_id == pg.id).count()
+    if existing_orders == 0:
+        print("[SEED] Creating sample laundry orders, linen exchanges, and wash quotas...")
+        now = datetime.now(timezone.utc)
+        today = date.today()
+        month_key = now.strftime("%Y-%m")
+
+        c1 = customers[0] if len(customers) > 0 else None
+        c2 = customers[1] if len(customers) > 1 else None
+        c3 = customers[2] if len(customers) > 2 else None
+
+        # 1. Monthly Quotas
+        for cust in (c1, c2, c3):
+            if cust:
+                quota = LaundryQuota(
+                    pg_id=pg.id,
+                    customer_id=cust.id,
+                    month_year=month_key,
+                    allocated_kg=15.0,
+                    used_kg=7.2 if cust == c1 else (3.0 if cust == c2 else 12.5),
+                    remaining_kg=7.8 if cust == c1 else (12.0 if cust == c2 else 2.5),
+                    extra_spent=0.0 if cust != c3 else 250.0,
+                )
+                db.add(quota)
+        db.flush()
+
+        # 2. Orders
+        sample_orders = []
+        if c1:
+            sample_orders.append(
+                LaundryOrder(
+                    pg_id=pg.id,
+                    customer_id=c1.id,
+                    order_number="LND-2610-1011",
+                    bag_tag_code="BAG-AS101",
+                    service_type="Wash & Iron",
+                    status="In Washing Machine",
+                    total_pieces=12,
+                    total_weight_kg=4.2,
+                    shirt_count=5,
+                    pant_count=3,
+                    innerwear_count=4,
+                    quota_free_applied_kg=4.2,
+                    billable_weight_kg=0.0,
+                    total_amount=0.0,
+                    payment_status="Included in Rent",
+                    intake_date=now - timedelta(hours=6),
+                    expected_delivery_date=today + timedelta(days=2),
+                    notes="Office wear shirts, light starch on collars.",
+                )
+            )
+        if c2:
+            sample_orders.append(
+                LaundryOrder(
+                    pg_id=pg.id,
+                    customer_id=c2.id,
+                    order_number="LND-2610-1022",
+                    bag_tag_code="BAG-PP202",
+                    service_type="Wash & Fold",
+                    status="Ready for Pickup",
+                    total_pieces=8,
+                    total_weight_kg=3.0,
+                    shirt_count=4,
+                    pant_count=2,
+                    towel_count=2,
+                    quota_free_applied_kg=3.0,
+                    billable_weight_kg=0.0,
+                    total_amount=0.0,
+                    payment_status="Included in Rent",
+                    intake_date=now - timedelta(days=1, hours=4),
+                    expected_delivery_date=today,
+                    notes="Bag ready at concierge collection desk counter #2.",
+                )
+            )
+        if c3:
+            sample_orders.append(
+                LaundryOrder(
+                    pg_id=pg.id,
+                    customer_id=c3.id,
+                    order_number="LND-2610-1033",
+                    bag_tag_code="BAG-SR303",
+                    service_type="Premium Dry Clean",
+                    status="Delivered / Returned",
+                    total_pieces=3,
+                    total_weight_kg=2.5,
+                    shirt_count=2,
+                    pant_count=1,
+                    express_service=True,
+                    quota_free_applied_kg=0.0,
+                    billable_weight_kg=2.5,
+                    rate_per_kg=60.0,
+                    extra_charges=100.0,
+                    total_amount=250.0,
+                    payment_status="Paid / Ledger Billed",
+                    intake_date=now - timedelta(days=2, hours=10),
+                    expected_delivery_date=today - timedelta(days=1),
+                    actual_delivered_at=now - timedelta(hours=18),
+                    rating=5,
+                    feedback_notes="Pristine blazer dry cleaning and on-time doorstep delivery!",
+                    notes="Delicate silk mix fabrics handled with special dry wash.",
+                )
+            )
+        if c1:
+            # Over-quota order
+            sample_orders.append(
+                LaundryOrder(
+                    pg_id=pg.id,
+                    customer_id=c1.id,
+                    order_number="LND-2610-1044",
+                    bag_tag_code="BAG-AS104",
+                    service_type="Wash & Iron",
+                    status="Drying & Ironing",
+                    total_pieces=16,
+                    total_weight_kg=8.0,
+                    shirt_count=6,
+                    pant_count=4,
+                    towel_count=2,
+                    bedsheet_count=4,
+                    quota_free_applied_kg=3.0,
+                    billable_weight_kg=5.0,
+                    rate_per_kg=50.0,
+                    extra_charges=0.0,
+                    total_amount=250.0,
+                    payment_status="Pending Settlement",
+                    intake_date=now - timedelta(hours=16),
+                    expected_delivery_date=today + timedelta(days=1),
+                    notes="Winter blanket and bed linen included. 5kg excess weight billed.",
+                )
+            )
+        db.add_all(sample_orders)
+
+        # 3. Linen Exchanges
+        sample_linen = []
+        if c1:
+            sample_linen.append(
+                LinenExchange(
+                    pg_id=pg.id,
+                    customer_id=c1.id,
+                    room_number=c1.room_no or "101",
+                    bed_number=c1.bed_no or "Bed A",
+                    cycle_date=today - timedelta(days=3),
+                    items_issued="Standard Bedsheet & Pillow Cover",
+                    status="Issued / Replaced",
+                    cleanliness_rating=5,
+                    staff_handler="Lakshmi Housekeeper",
+                    notes="Bi-weekly routine linen change. Fresh laundered cotton set given.",
+                )
+            )
+        if c2:
+            sample_linen.append(
+                LinenExchange(
+                    pg_id=pg.id,
+                    customer_id=c2.id,
+                    room_number=c2.room_no or "202",
+                    bed_number=c2.bed_no or "Bed B",
+                    cycle_date=today,
+                    items_issued="Complete Linen Kit",
+                    status="Due",
+                    staff_handler="Ramesh Caretaker",
+                    notes="Scheduled for afternoon housekeeping change round.",
+                )
+            )
+        if c3:
+            sample_linen.append(
+                LinenExchange(
+                    pg_id=pg.id,
+                    customer_id=c3.id,
+                    room_number=c3.room_no or "301",
+                    bed_number=c3.bed_no or "Bed A",
+                    cycle_date=today - timedelta(days=14),
+                    items_issued="Quilt Cover & Pillowcases",
+                    status="Returned to Laundry",
+                    cleanliness_rating=4,
+                    staff_handler="Suresh Maintenance",
+                    notes="Previous set sent to central laundry for wash cycle.",
+                )
+            )
+        db.add_all(sample_linen)
+        db.commit()
+
 
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
@@ -1688,6 +1871,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_agreement_records(db, admin_user, pg1, customers)
             seed_vendor_records(db, admin_user, pg1)
             seed_access_control_records(db, admin_user, pg1, customers)
+            seed_laundry_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -2307,7 +2491,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Smart Turnstiles & Access Control
         seed_access_control_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, agreements, vendors, and access control seeded successfully!")
+        # Seed realistic Smart Laundry, Linen Exchange & Valet Concierge
+        seed_laundry_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, agreements, vendors, access control, and laundry seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
