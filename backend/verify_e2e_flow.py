@@ -1199,8 +1199,105 @@ def main():
     assert status == 200, f"Delete asset failed: {del_asset}"
     print(f"  [PASS] Cleaned up Test Asset #{asset_id} and cascaded records successfully")
 
+    # 21. Parcel & Courier Delivery Desk, Storage Rack Allocation, Resident Pickup OTP Verification & Handover Audit Log
+    print("\n[STEP 21] Verifying Resident Parcel & Courier Delivery Desk & Pickup OTP Verification...")
+
+    # A. Fetch Parcel Dashboard Stats
+    status, p_stats = request(f"{BACKEND_BASE}/parcels/stats?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Parcel stats failed: {p_stats}"
+    assert "inward_today" in p_stats
+    assert "awaiting_pickup" in p_stats
+    assert "collected_today" in p_stats
+    assert "overdue_packages" in p_stats
+    print(f"  [PASS] Parcel Desk Stats -> Inward Today: {p_stats.get('inward_today')}, Awaiting Pickup: {p_stats.get('awaiting_pickup')}, Collected Today: {p_stats.get('collected_today')}, Total: {p_stats.get('total_all_time')}")
+
+    # Pre-clean any leftover test parcels from previous runs
+    status, pre_parcels = request(f"{BACKEND_BASE}/parcels?search=AWB-E2E-990011", headers=auth_headers)
+    if status == 200 and isinstance(pre_parcels, list):
+        for old_p in pre_parcels:
+            request(f"{BACKEND_BASE}/parcels/{old_p['id']}", method="DELETE", headers=auth_headers)
+
+    # B. Security Gate Logs Inward Delivery for Resident Aarav
+    aarav_customer_id = aarav_profile.get("id")
+    inward_payload = {
+        "pg_id": aarav_pg_id,
+        "customer_id": aarav_customer_id,
+        "carrier": "Amazon",
+        "tracking_number": "AWB-E2E-990011",
+        "package_type": "Standard Box",
+        "storage_location": "Rack A-1",
+        "received_by": "Security Gate (Main)",
+        "notes": "Handle with care - Electronics item",
+    }
+    status, created_parcel = request(f"{BACKEND_BASE}/parcels", method="POST", data=inward_payload, headers=auth_headers)
+    assert status == 201, f"Log inward parcel failed: {created_parcel}"
+    parcel_id = created_parcel.get("id")
+    pickup_otp = created_parcel.get("pickup_otp")
+    assert parcel_id is not None
+    assert pickup_otp is not None and len(pickup_otp) == 4, f"Invalid OTP: {pickup_otp}"
+    assert created_parcel.get("status") == "Awaiting Pickup"
+    assert created_parcel.get("storage_location") == "Rack A-1"
+    print(f"  [PASS] Logged Inward Parcel #{parcel_id}: Carrier='{created_parcel.get('carrier')}', AWB='{created_parcel.get('tracking_number')}', Storage='{created_parcel.get('storage_location')}', Generated Pickup OTP='{pickup_otp}'")
+
+    # C. Resident Portal: Aarav views incoming deliveries and verifies his 4-digit pickup OTP
+    status, tenant_parcels = request(f"{BACKEND_BASE}/tenant/parcels", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch parcels failed: {tenant_parcels}"
+    assert isinstance(tenant_parcels, list)
+    matching_tenant_parcel = next((p for p in tenant_parcels if p.get("id") == parcel_id), None)
+    assert matching_tenant_parcel is not None, f"Parcel #{parcel_id} not visible to resident Aarav"
+    assert matching_tenant_parcel.get("pickup_otp") == pickup_otp, "Resident pickup OTP mismatch"
+    assert matching_tenant_parcel.get("status") == "Awaiting Pickup"
+    print(f"  [PASS] Resident Portal Delivery Check: Aarav successfully retrieved Parcel #{parcel_id} with Glowing Pickup OTP '{matching_tenant_parcel.get('pickup_otp')}'")
+
+    # D. Dispatch Simulated Notification Alert with OTP
+    status, notify_res = request(f"{BACKEND_BASE}/parcels/{parcel_id}/notify", method="POST", headers=auth_headers)
+    assert status == 200, f"Notify resident failed: {notify_res}"
+    print(f"  [PASS] Dispatched Simulated Delivery Notification with OTP to {created_parcel.get('customer_name')}")
+
+    # E. Handover Attempt with INVALID OTP (Security Rejection Check)
+    invalid_handover_payload = {
+        "pickup_otp": "0000" if pickup_otp != "0000" else "9999",
+        "collected_by": "Unknown Person",
+    }
+    status, rejected_handover = request(f"{BACKEND_BASE}/parcels/{parcel_id}/handover", method="POST", data=invalid_handover_payload, headers=auth_headers)
+    assert status == 400, f"Expected 400 rejection for invalid OTP, got: {status} ({rejected_handover})"
+    print(f"  [PASS] Security Verification Rejection: Correctly rejected handover attempt with incorrect OTP (HTTP 400)")
+
+    # F. Handover Attempt with VALID OTP (Successful Verification & Collection)
+    valid_handover_payload = {
+        "pickup_otp": pickup_otp,
+        "collected_by": "Aarav Sharma (Resident in Person)",
+    }
+    status, completed_handover = request(f"{BACKEND_BASE}/parcels/{parcel_id}/handover", method="POST", data=valid_handover_payload, headers=auth_headers)
+    assert status == 200, f"Valid handover failed: {completed_handover}"
+    assert completed_handover.get("status") == "Collected"
+    assert completed_handover.get("collected_at") is not None
+    assert completed_handover.get("collected_by") == "Aarav Sharma (Resident in Person)"
+    print(f"  [PASS] Valid OTP Handover Completed: Status='{completed_handover.get('status')}', Collected By='{completed_handover.get('collected_by')}' at {completed_handover.get('collected_at')}")
+
+    # G. Double-Handover Attempt Rejection
+    status, double_handover = request(f"{BACKEND_BASE}/parcels/{parcel_id}/handover", method="POST", data=valid_handover_payload, headers=auth_headers)
+    assert status == 400, f"Expected 400 for already collected parcel, got: {status}"
+    print(f"  [PASS] Double-Collection Prevention: Correctly prevented re-handover of already collected parcel")
+
+    # H. Admin Searches & Filters Parcels
+    status, filtered_parcels = request(f"{BACKEND_BASE}/parcels?carrier=Amazon&status=Collected&search=AWB-E2E-990011", headers=auth_headers)
+    assert status == 200, f"Filter parcels failed: {filtered_parcels}"
+    assert any(p.get("id") == parcel_id for p in filtered_parcels)
+    print(f"  [PASS] Admin Filter & Search Query: Successfully retrieved Collected Amazon package #{parcel_id}")
+
+    # I. Export Parcel Register CSV
+    status, csv_parcels = request(f"{BACKEND_BASE}/parcels/export?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export parcels CSV failed"
+    print(f"  [PASS] Exported Parcel Register CSV: Size={len(str(csv_parcels))} bytes")
+
+    # J. Cleanup Test Parcel
+    status, del_parcel = request(f"{BACKEND_BASE}/parcels/{parcel_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete parcel failed: {del_parcel}"
+    print(f"  [PASS] Cleaned up Test Parcel Record #{parcel_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 20 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 21 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

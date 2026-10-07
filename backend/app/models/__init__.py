@@ -13,6 +13,7 @@ from app.models.visitor import VisitorPass
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
+from app.models.parcel import PGParcel
 
 __all__ = [
     "User",
@@ -37,5 +38,6 @@ __all__ = [
     "PGAsset",
     "AssetMaintenanceLog",
     "AssetAuditItem",
+    "PGParcel",
 ]
 

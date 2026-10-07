@@ -375,6 +375,22 @@
           <span>Room Appliances & Assets</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-parcels-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-parcels"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-parcels"
+          aria-selected="false"
+        >
+          <i class="bi bi-box2-heart-fill fs-6 text-danger"></i>
+          <span>Parcels & Couriers</span>
+          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantParcelsCountBadge">0</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -1184,6 +1200,68 @@
                 </table>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 11: PARCELS & COURIER DELIVERIES                         -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-parcels" role="tabpanel" aria-labelledby="nav-tenant-parcels-tab" tabindex="0">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+              <i class="bi bi-box2-heart-fill text-danger"></i>
+              <span>My Parcel & Courier Deliveries</span>
+            </h5>
+            <p class="text-muted small mb-0">Collect your packages from the security gate using your unique 4-digit pickup OTP.</p>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm" id="btnRefreshTenantParcels" onclick="TenantPortal.loadTenantParcels()">
+            <i class="bi bi-arrow-clockwise"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <!-- Active Packages Awaiting Pickup Section -->
+        <div class="mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+              <span class="spinner-grow spinner-grow-sm text-warning" role="status"></span>
+              <span>Packages Awaiting Collection at Gate</span>
+            </h6>
+            <span class="badge bg-warning text-dark border border-warning rounded-pill px-3" id="tenantParcelsActiveCount">0 Available</span>
+          </div>
+          <div class="row g-3" id="tenantActiveParcelsContainer">
+            <!-- Rendered dynamically by tenant.js -->
+          </div>
+        </div>
+
+        <!-- Past Delivery & Handover History -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-clock-history text-secondary fs-5"></i>
+              <h6 class="fw-bold mb-0 text-dark">Collected Packages History</h6>
+            </div>
+            <span class="badge bg-light text-muted border rounded-pill px-3" id="tenantParcelsHistoryCount">0 Received</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
+                  <th class="ps-3">Carrier & Package</th>
+                  <th>Tracking AWB</th>
+                  <th>Received at Gate</th>
+                  <th>Collected Date</th>
+                  <th>Collected By</th>
+                  <th class="text-end pe-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tenantParcelsHistoryBody">
+                <!-- Rendered dynamically by tenant.js -->
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

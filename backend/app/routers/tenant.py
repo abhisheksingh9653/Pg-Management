@@ -20,8 +20,11 @@ from app.models.visitor import VisitorPass, generate_pass_code
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import HousekeepingRequest, StaffMember
 from app.models.asset import PGAsset
+from app.models.parcel import PGParcel
 from app.schemas.asset import AssetResponse, TenantAssetReport
+from app.schemas.parcel import ParcelResponse
 from app.routers.assets import serialize_asset
+from app.routers.parcels import serialize_parcel
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
 from app.schemas.staff import (
     HousekeepingRequestCreate,
@@ -1121,6 +1124,31 @@ def tenant_report_asset_defect(
         "complaint_id": ticket.id,
         "asset_status": asset.status,
     }
+
+
+# ============================================================================
+# RESIDENT PARCELS & DELIVERIES
+# ============================================================================
+
+@router.get("/parcels", response_model=List[ParcelResponse])
+def get_tenant_parcels(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns parcels received for the active resident, with pickup OTP for uncollected parcels and collection history.
+    """
+    parcels = (
+        db.query(PGParcel)
+        .filter(PGParcel.customer_id == current_tenant.id)
+        .order_by(
+            PGParcel.status.asc(),  # "Awaiting Pickup" before "Collected"
+            PGParcel.received_at.desc(),
+        )
+        .all()
+    )
+    return [serialize_parcel(p) for p in parcels]
+
 
 
 

@@ -181,6 +181,14 @@ const TenantPortal = {
       });
     }
 
+    // Parcels & Courier tab activation refresh
+    const parcelsTabBtn = document.getElementById("nav-tenant-parcels-tab");
+    if (parcelsTabBtn) {
+      parcelsTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantParcels();
+      });
+    }
+
     // Report Asset Defect Form Submit
     const reportAssetForm = document.getElementById("tenantReportAssetDefectForm");
     if (reportAssetForm) {
@@ -341,6 +349,7 @@ const TenantPortal = {
       this.loadTenantVisitors(),
       this.loadTenantUtilities(),
       this.loadTenantHousekeeping(),
+      this.loadTenantParcels(),
     ]);
   },
 
@@ -2141,6 +2150,155 @@ const TenantPortal = {
     }
   },
 
+  async loadTenantParcels() {
+    const container = document.getElementById("tenantActiveParcelsContainer");
+    const historyBody = document.getElementById("tenantParcelsHistoryBody");
+    const activeCountBadge = document.getElementById("tenantParcelsActiveCount");
+    const historyCountBadge = document.getElementById("tenantParcelsHistoryCount");
+    const tabBadge = document.getElementById("tenantParcelsCountBadge");
+
+    try {
+      const parcels = await this.apiRequest("/tenant/parcels");
+      const list = Array.isArray(parcels) ? parcels : [];
+
+      const active = list.filter(p => p.status === "Awaiting Pickup");
+      const history = list.filter(p => p.status !== "Awaiting Pickup");
+
+      if (activeCountBadge) activeCountBadge.textContent = `${active.length} Available`;
+      if (historyCountBadge) historyCountBadge.textContent = `${history.length} Received`;
+
+      if (tabBadge) {
+        if (active.length > 0) {
+          tabBadge.textContent = active.length;
+          tabBadge.classList.remove("d-none");
+        } else {
+          tabBadge.classList.add("d-none");
+        }
+      }
+
+      // Render Active Packages with Glowing OTP Box
+      if (container) {
+        if (active.length === 0) {
+          container.innerHTML = `
+            <div class="col-12">
+              <div class="p-4 bg-light rounded-4 border text-center text-muted">
+                <i class="bi bi-box2 display-6 d-block mb-2 text-secondary opacity-50"></i>
+                <div class="fw-semibold">No packages awaiting collection</div>
+                <div class="small">When a delivery arrives at the security desk, your pickup OTP will appear here.</div>
+              </div>
+            </div>
+          `;
+        } else {
+          container.innerHTML = active.map(p => {
+            const carrierMeta = this.getCarrierBadge(p.carrier);
+            const receivedTime = p.received_at ? new Date(p.received_at).toLocaleString([], {
+              month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            }) : "Recently";
+
+            return `
+              <div class="col-12 col-md-6 col-xl-4">
+                <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden border-start border-4 border-warning">
+                  <div class="card-body p-4 d-flex flex-column justify-content-between">
+                    <div>
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                          <div class="rounded-3 p-2 text-center" style="background: ${carrierMeta.bg}; color: ${carrierMeta.color}; min-width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;">
+                            <i class="${carrierMeta.icon} fs-5"></i>
+                          </div>
+                          <div>
+                            <h6 class="fw-bold mb-0 text-dark">${this.escapeHtml(p.carrier)}</h6>
+                            <span class="badge bg-light text-secondary border font-monospace" style="font-size: 0.7rem;">${this.escapeHtml(p.package_type || 'Standard')}</span>
+                          </div>
+                        </div>
+                        <span class="badge bg-warning text-dark border border-warning px-2 py-1">
+                          <span class="spinner-grow spinner-grow-sm text-dark me-1" style="width: 0.4rem; height: 0.4rem;" role="status"></span>
+                          Ready
+                        </span>
+                      </div>
+
+                      <div class="small text-muted mb-2 font-monospace">
+                        <span>AWB: ${this.escapeHtml(p.tracking_number || 'N/A')}</span>
+                      </div>
+
+                      <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="badge bg-warning-subtle text-dark border border-warning px-2 py-1 font-monospace fw-bold">
+                          <i class="bi bi-geo-alt-fill text-warning me-1"></i>${this.escapeHtml(p.storage_location)}
+                        </span>
+                        <span class="text-muted small">• Inward: ${receivedTime}</span>
+                      </div>
+
+                      ${p.notes ? `<div class="small text-muted fst-italic mb-3"><i class="bi bi-chat-left-text me-1"></i>${this.escapeHtml(p.notes)}</div>` : ''}
+                    </div>
+
+                    <!-- Glowing Secret 4-Digit Pickup OTP Box -->
+                    <div class="bg-dark text-warning p-3 rounded-4 border text-center shadow-sm mt-2 position-relative">
+                      <div class="small text-white-50 text-uppercase fw-semibold mb-1" style="font-size: 0.7rem; letter-spacing: 1px;">
+                        Security Gate Pickup OTP
+                      </div>
+                      <div class="fs-1 fw-bold font-monospace text-warning my-1" style="letter-spacing: 6px;">
+                        ${this.escapeHtml(p.pickup_otp || '----')}
+                      </div>
+                      <div class="small text-white-50 mt-1" style="font-size: 0.75rem;">
+                        Present this 4-digit code to the gate attendant to collect
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      // Render History Table
+      if (historyBody) {
+        if (history.length === 0) {
+          historyBody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No past collected deliveries yet.</td></tr>`;
+        } else {
+          historyBody.innerHTML = history.map(p => {
+            const receivedDate = p.received_at ? new Date(p.received_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "N/A";
+            const collectedDate = p.collected_at ? new Date(p.collected_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "Collected";
+
+            return `
+              <tr>
+                <td class="ps-3">
+                  <div class="fw-semibold text-dark">${this.escapeHtml(p.carrier)}</div>
+                  <div class="small text-muted">${this.escapeHtml(p.package_type || 'Standard')}</div>
+                </td>
+                <td class="font-monospace small">${this.escapeHtml(p.tracking_number || 'N/A')}</td>
+                <td class="small text-muted">${receivedDate}</td>
+                <td class="small text-dark fw-semibold">${collectedDate}</td>
+                <td class="small text-muted">${this.escapeHtml(p.collected_by || 'Resident')}</td>
+                <td class="pe-3 text-end">
+                  <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                    <i class="bi bi-check-circle-fill me-1"></i>Verified
+                  </span>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load tenant parcels:", err);
+      if (container) {
+        container.innerHTML = `<div class="col-12"><div class="alert alert-danger small">${this.escapeHtml(err.message)}</div></div>`;
+      }
+    }
+  },
+
+  getCarrierBadge(carrier) {
+    const c = (carrier || "").toLowerCase();
+    if (c.includes("amazon")) return { icon: "bi bi-box-seam-fill", bg: "#fef3c7", color: "#d97706" };
+    if (c.includes("flipkart")) return { icon: "bi bi-bag-check-fill", bg: "#dbeafe", color: "#1d4ed8" };
+    if (c.includes("blue dart") || c.includes("bluedart")) return { icon: "bi bi-lightning-charge-fill", bg: "#fee2e2", color: "#b91c1c" };
+    if (c.includes("dtdc")) return { icon: "bi bi-send-fill", bg: "#e0e7ff", color: "#4338ca" };
+    if (c.includes("blinkit") || c.includes("zepto") || c.includes("instamart")) return { icon: "bi bi-stopwatch-fill", bg: "#fef08a", color: "#854d0e" };
+    if (c.includes("delhivery")) return { icon: "bi bi-truck-flatbed", bg: "#f3e8ff", color: "#7e22ce" };
+    if (c.includes("speed post") || c.includes("post")) return { icon: "bi bi-envelope-paper-fill", bg: "#ffedd5", color: "#c2410c" };
+    return { icon: "bi bi-box2-heart-fill", bg: "#f1f5f9", color: "#475569" };
+  },
+
   escapeHtml(str) {
     if (str === null || str === undefined) return "";
     return String(str)
@@ -2152,11 +2310,13 @@ const TenantPortal = {
   },
 };
 
-// Global helper
+// Global helpers
 window.loadTenantUtilities = () => TenantPortal.loadTenantUtilities();
+window.loadTenantParcels = () => TenantPortal.loadTenantParcels();
 
 // Auto-initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {
   TenantPortal.init();
 });
+
 

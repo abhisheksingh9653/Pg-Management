@@ -315,6 +315,22 @@
             <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="assetsWarrantyNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2 py-2 px-3 fw-medium"
+            id="nav-parcels-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-parcels"
+            type="button"
+            role="tab"
+            aria-controls="nav-parcels"
+            aria-selected="false"
+          >
+            <i class="bi bi-box2-heart fs-6 text-warning"></i>
+            <span>Parcels & Courier</span>
+            <span class="badge bg-danger rounded-pill ms-1 d-none" id="parcelsAwaitingNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -3149,6 +3165,210 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB PANE: Parcels & Courier Management Desk                    -->
+    <!-- ============================================================== -->
+    <div class="tab-pane fade" id="nav-parcels" role="tabpanel" aria-labelledby="nav-parcels-tab" tabindex="0">
+      <!-- Section Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="fw-bold mb-0 text-dark">Parcel & Courier Delivery Desk</h4>
+            <span class="badge bg-warning text-dark border border-warning rounded-pill px-2 py-1">Gate Operations</span>
+          </div>
+          <p class="text-muted small mb-0 mt-1">
+            Security gate inward logging, storage rack allocation, resident pickup OTP verification & handover audit log.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-1" id="btnInwardParcel">
+            <i class="bi bi-box-arrow-in-down fs-6"></i>
+            <span>Log Inward Parcel</span>
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" id="btnExportParcelsCsv">
+            <i class="bi bi-file-earmark-arrow-down fs-6"></i>
+            <span>Export Register (CSV)</span>
+          </button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-3 border d-flex align-items-center gap-1" id="btnRefreshParcels">
+            <i class="bi bi-arrow-clockwise fs-6"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Metric Stats Ribbon -->
+      <div class="row g-3 mb-4">
+        <!-- Inward Today -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-primary" style="font-size: 0.7rem; letter-spacing: 0.5px;">Inward Today</span>
+                <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-box-arrow-in-down fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-parcels-inward-today">0</h3>
+                <span class="small text-muted ms-2">packages</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Awaiting Pickup -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-warning" style="font-size: 0.7rem; letter-spacing: 0.5px;">Awaiting Pickup</span>
+                <div class="rounded-circle bg-warning-subtle text-warning p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-hourglass-split fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-parcels-awaiting">0</h3>
+                <span class="small text-muted ms-2">in rack</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collected Today -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-success" style="font-size: 0.7rem; letter-spacing: 0.5px;">Collected Today</span>
+                <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-check2-circle fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-parcels-collected-today">0</h3>
+                <span class="small text-muted ms-2">verified</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overdue (>3 Days) -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-danger" style="font-size: 0.7rem; letter-spacing: 0.5px;">Overdue (>3 Days)</span>
+                <div class="rounded-circle bg-danger-subtle text-danger p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-exclamation-octagon fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-danger mb-0" id="stat-parcels-overdue">0</h3>
+                <span class="small text-muted ms-2">unclaimed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Total All-Time -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-secondary" style="font-size: 0.7rem; letter-spacing: 0.5px;">Total Logged</span>
+                <div class="rounded-circle bg-secondary-subtle text-secondary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-collection fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-parcels-total">0</h3>
+                <span class="small text-muted ms-2">deliveries</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Search Toolbar -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+          <div class="row g-2 align-items-center">
+            <!-- Property Filter -->
+            <div class="col-12 col-md-3">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-building"></i></span>
+                <select class="form-select border-start-0" id="parcel-pg-filter">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="col-6 col-md-2">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-funnel"></i></span>
+                <select class="form-select border-start-0" id="parcel-status-filter">
+                  <option value="All">All Statuses</option>
+                  <option value="Awaiting Pickup">Awaiting Pickup</option>
+                  <option value="Collected">Collected</option>
+                  <option value="Returned / Disposed">Returned / Disposed</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Carrier Filter -->
+            <div class="col-6 col-md-2">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-truck"></i></span>
+                <select class="form-select border-start-0" id="parcel-carrier-filter">
+                  <option value="All">All Carriers</option>
+                  <option value="Amazon">Amazon</option>
+                  <option value="Flipkart">Flipkart</option>
+                  <option value="Blue Dart">Blue Dart</option>
+                  <option value="DTDC">DTDC</option>
+                  <option value="Blinkit">Blinkit</option>
+                  <option value="Zepto">Zepto</option>
+                  <option value="Delhivery">Delhivery</option>
+                  <option value="Speed Post">Speed Post</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div class="col-12 col-md-5">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control border-start-0" id="parcel-search-input" placeholder="Search resident, room, tracking AWB, phone..." />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Parcels Table Card -->
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                <th class="ps-3">Carrier & AWB</th>
+                <th>Resident & Room</th>
+                <th>Storage Rack Location</th>
+                <th>Received At & Gate</th>
+                <th>Pickup OTP</th>
+                <th>Delivery Status</th>
+                <th class="pe-3 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="parcelsTableBody">
+              <!-- Loaded dynamically by parcels.js -->
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -7618,6 +7838,298 @@
         </div>
       </div>
     </div>
+  <!-- ============================================================== -->
+  <!-- MODALS: Parcel & Courier Delivery Desk                         -->
+  <!-- ============================================================== -->
+
+  <!-- Log Inward Parcel Modal -->
+  <div class="modal fade" id="inwardParcelModal" tabindex="-1" aria-labelledby="inwardParcelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="inwardParcelForm" autocomplete="off">
+          <div class="modal-header bg-primary text-white rounded-top-4">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-white text-primary p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                <i class="bi bi-box-arrow-in-down fs-5"></i>
+              </div>
+              <div>
+                <h5 class="modal-title fw-bold mb-0 text-white" id="inwardParcelModalLabel">Log Inward Parcel / Courier</h5>
+                <small class="text-white-50">Generates 4-digit secret pickup OTP for resident</small>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div id="inwardParcelAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="row g-3">
+              <!-- PG Property -->
+              <div class="col-md-6">
+                <label for="inward-parcel-pg" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="inward-parcel-pg" required>
+                  <option value="">Select Property...</option>
+                </select>
+              </div>
+
+              <!-- Resident Selection -->
+              <div class="col-md-6">
+                <label for="inward-resident-select" class="form-label small fw-semibold">Recipient Resident <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="inward-resident-select" required disabled>
+                  <option value="">Select property first...</option>
+                </select>
+              </div>
+
+              <!-- Courier Carrier -->
+              <div class="col-md-6">
+                <label for="inward-carrier" class="form-label small fw-semibold">Delivery Partner / Carrier <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="inward-carrier" required>
+                  <option value="Amazon" selected>Amazon</option>
+                  <option value="Flipkart">Flipkart</option>
+                  <option value="Blue Dart">Blue Dart</option>
+                  <option value="DTDC">DTDC</option>
+                  <option value="Blinkit">Blinkit</option>
+                  <option value="Zepto">Zepto</option>
+                  <option value="Swiggy Instamart">Swiggy Instamart</option>
+                  <option value="Delhivery">Delhivery</option>
+                  <option value="Speed Post">India Post / Speed Post</option>
+                  <option value="DHL">DHL Express</option>
+                  <option value="FedEx">FedEx</option>
+                  <option value="Other">Other Carrier</option>
+                </select>
+              </div>
+
+              <!-- Tracking / AWB -->
+              <div class="col-md-6">
+                <label for="inward-tracking" class="form-label small fw-semibold">Tracking AWB / Consignment No.</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="inward-tracking" placeholder="e.g. TBA938472918" />
+              </div>
+
+              <!-- Package Type -->
+              <div class="col-md-6">
+                <label for="inward-package-type" class="form-label small fw-semibold">Package Type</label>
+                <select class="form-select form-select-sm" id="inward-package-type">
+                  <option value="Standard Box" selected>Standard Box / Carton</option>
+                  <option value="Envelope / Document">Envelope / Document</option>
+                  <option value="Polybag Flyer">Polybag / Flyer</option>
+                  <option value="Heavy / Large Box">Heavy / Large Box</option>
+                  <option value="Perishable / Grocery">Perishable / Grocery</option>
+                  <option value="Fragile">Fragile / Electronics</option>
+                </select>
+              </div>
+
+              <!-- Storage Location / Rack -->
+              <div class="col-md-6">
+                <label for="inward-storage" class="form-label small fw-semibold">Storage Rack / Shelf <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm fw-bold font-monospace" id="inward-storage" placeholder="e.g. Rack A-1, Shelf 3, Locker 02" value="Rack A-1" required />
+              </div>
+
+              <!-- Received By -->
+              <div class="col-md-12">
+                <label for="inward-received-by" class="form-label small fw-semibold">Logged By Gate Staff</label>
+                <input type="text" class="form-control form-control-sm" id="inward-received-by" value="Security Gate (Main)" />
+              </div>
+
+              <!-- Notes -->
+              <div class="col-12">
+                <label for="inward-notes" class="form-label small fw-semibold">Remarks / Parcel Condition</label>
+                <textarea class="form-control form-control-sm" id="inward-notes" rows="2" placeholder="e.g. Kept on top shelf, handle with care, OTP sent to resident"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light rounded-bottom-4">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2" id="inwardParcelSubmitBtn">
+              <span id="inwardParcelSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span><i class="bi bi-check-circle me-1"></i> Confirm & Generate OTP</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Handover Parcel Verification Modal -->
+  <div class="modal fade" id="handoverParcelModal" tabindex="-1" aria-labelledby="handoverParcelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="handoverParcelForm" autocomplete="off">
+          <div class="modal-header bg-success text-white rounded-top-4">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-white text-success p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                <i class="bi bi-shield-check fs-5"></i>
+              </div>
+              <div>
+                <h5 class="modal-title fw-bold mb-0 text-white" id="handoverParcelModalLabel">Verify Resident Pickup OTP</h5>
+                <small class="text-white-50">Strict 4-digit code verification at security desk</small>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div id="handoverParcelAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <!-- Parcel Summary Banner -->
+            <div class="p-3 bg-light rounded-3 border mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted">Recipient Resident:</span>
+                <span class="small fw-bold text-dark" id="handover-resident-name">-</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted">Room Number:</span>
+                <span class="small fw-bold text-info" id="handover-room-no">-</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">AWB Tracking:</span>
+                <span class="small font-monospace text-dark" id="handover-tracking-awb">-</span>
+              </div>
+            </div>
+
+            <!-- 4-Digit OTP Input -->
+            <div class="mb-3 text-center">
+              <label for="handover-otp-input" class="form-label small fw-bold text-dark mb-1">Enter 4-Digit Resident Pickup OTP <span class="text-danger">*</span></label>
+              <p class="text-muted small mb-2">Resident must provide the 4-digit code shown on their Resident Portal.</p>
+              <input type="text" class="form-control form-control-lg text-center font-monospace fw-bold fs-3 text-success border-2 border-success rounded-3 mx-auto" 
+                     id="handover-otp-input" maxlength="4" placeholder="••••" style="max-width: 200px; letter-spacing: 6px;" required autocomplete="off" />
+              <div class="form-text small text-muted mt-1" id="handover-secret-hint"></div>
+            </div>
+
+            <!-- Collected By -->
+            <div class="mb-2">
+              <label for="handover-collected-by" class="form-label small fw-semibold">Handed Over To</label>
+              <select class="form-select form-select-sm" id="handover-collected-by">
+                <option value="Resident" selected>Resident in Person</option>
+                <option value="Roommate / Authorized Representative">Roommate / Authorized Representative</option>
+                <option value="Left at Room Door">Left at Room Door (with approval)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light rounded-bottom-4">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2" id="handoverSubmitBtn">
+              <span id="handoverSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span><i class="bi bi-check-lg me-1"></i> Verify OTP & Hand Over</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Parcel Modal -->
+  <div class="modal fade" id="editParcelModal" tabindex="-1" aria-labelledby="editParcelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="editParcelForm" autocomplete="off">
+          <div class="modal-header bg-light rounded-top-4">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-pencil-square fs-5 text-warning"></i>
+              <h5 class="modal-title fw-bold mb-0 text-dark" id="editParcelModalLabel">Edit Parcel & Re-Rack</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div id="editParcelAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="edit-carrier" class="form-label small fw-semibold">Courier Carrier <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="edit-carrier" required />
+              </div>
+              <div class="col-md-6">
+                <label for="edit-tracking" class="form-label small fw-semibold">Tracking AWB</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="edit-tracking" />
+              </div>
+              <div class="col-md-6">
+                <label for="edit-package-type" class="form-label small fw-semibold">Package Type</label>
+                <input type="text" class="form-control form-control-sm" id="edit-package-type" />
+              </div>
+              <div class="col-md-6">
+                <label for="edit-storage" class="form-label small fw-semibold">Storage Rack Location <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm fw-bold font-monospace" id="edit-storage" required />
+              </div>
+              <div class="col-md-12">
+                <label for="edit-status" class="form-label small fw-semibold">Delivery Status <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="edit-status" required>
+                  <option value="Awaiting Pickup">Awaiting Pickup</option>
+                  <option value="Collected">Collected</option>
+                  <option value="Returned / Disposed">Returned / Disposed</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="edit-notes" class="form-label small fw-semibold">Notes</label>
+                <textarea class="form-control form-control-sm" id="edit-notes" rows="2"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light rounded-bottom-4">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2" id="editParcelSubmitBtn">
+              <span id="editParcelSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Parcel Details / Handover Audit Receipt Modal -->
+  <div class="modal fade" id="parcelDetailsModal" tabindex="-1" aria-labelledby="parcelDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header bg-light rounded-top-4">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-text-fill fs-5 text-primary"></i>
+            <h5 class="modal-title fw-bold mb-0 text-dark" id="parcelDetailsModalLabel">Parcel Handover Audit Record</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="text-center pb-3 border-bottom mb-3">
+            <div class="rounded-circle bg-primary-subtle text-primary p-3 d-inline-flex align-items-center justify-content-center mb-2" style="width: 56px; height: 56px;">
+              <i class="bi bi-box2-heart-fill fs-3"></i>
+            </div>
+            <h5 class="fw-bold text-dark mb-1" id="detail-parcel-carrier">-</h5>
+            <div class="small font-monospace text-muted" id="detail-parcel-awb">-</div>
+            <div class="mt-2" id="detail-parcel-status">-</div>
+          </div>
+
+          <div class="row g-2 small">
+            <div class="col-5 text-muted">Recipient Resident:</div>
+            <div class="col-7 fw-semibold text-dark text-end" id="detail-parcel-resident">-</div>
+
+            <div class="col-5 text-muted">PG Property:</div>
+            <div class="col-7 fw-semibold text-dark text-end" id="detail-parcel-pg">-</div>
+
+            <div class="col-5 text-muted">Storage Rack:</div>
+            <div class="col-7 font-monospace fw-bold text-dark text-end" id="detail-parcel-storage">-</div>
+
+            <div class="col-5 text-muted">Gate Received At:</div>
+            <div class="col-7 text-dark text-end" id="detail-parcel-received">-</div>
+
+            <div class="col-5 text-muted">Handed Over At:</div>
+            <div class="col-7 text-success text-end fw-semibold" id="detail-parcel-collected">-</div>
+
+            <div class="col-5 text-muted">Notes:</div>
+            <div class="col-7 text-dark text-end" id="detail-parcel-notes">-</div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print Audit Slip
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification Container -->
@@ -7643,6 +8155,7 @@
   <script src="js/utilities.js"></script>
   <script src="js/staff.js"></script>
   <script src="js/assets.js"></script>
+  <script src="js/parcels.js"></script>
   
   <script>
     // Enforce authentication gate

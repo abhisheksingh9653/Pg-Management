@@ -15,6 +15,7 @@ from app.models.visitor import VisitorPass
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
+from app.models.parcel import PGParcel
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -675,6 +676,102 @@ def seed_asset_records(db: Session, admin_user: User, pg: PG, customers: list):
         db.commit()
 
 
+def seed_parcel_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed realistic resident parcel and courier delivery entries, storage racks, and pickup OTPs."""
+    existing_parcels = db.query(PGParcel).filter(PGParcel.pg_id == pg.id).count()
+    if existing_parcels == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating sample resident parcel delivery records for {pg.name}...")
+        now = datetime.utcnow()
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        # 1. Aarav Sharma - Amazon (Awaiting Pickup, arrived today)
+        p1 = PGParcel(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            carrier="Amazon",
+            tracking_number="TBA3091823901",
+            package_type="Box / Carton",
+            storage_location="Rack A-1",
+            pickup_otp="4821",
+            status="Awaiting Pickup",
+            received_at=now - timedelta(hours=3),
+            received_by="Security Guard Mohan",
+            notes="Fragile electronics - Handle with care.",
+            notification_sent=True,
+        )
+
+        # 2. Aarav Sharma - Flipkart (Collected yesterday)
+        p2 = PGParcel(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            carrier="Flipkart",
+            tracking_number="FMPC092188219",
+            package_type="Parcel Bag",
+            storage_location="Rack A-3",
+            pickup_otp="8192",
+            status="Collected",
+            received_at=now - timedelta(days=2),
+            received_by="Security Guard Mohan",
+            collected_at=now - timedelta(days=1, hours=2),
+            collected_by=c1.name,
+            notes="Clothing order verified with OTP 8192.",
+            notification_sent=True,
+        )
+
+        # 3. Priya Patel - Blue Dart (Overdue > 3 days)
+        p3 = PGParcel(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            carrier="Blue Dart",
+            tracking_number="BLUEDART-889012",
+            package_type="Box / Carton",
+            storage_location="Rack B-2",
+            pickup_otp="2934",
+            status="Awaiting Pickup",
+            received_at=now - timedelta(days=4),
+            received_by="Caretaker Shankar",
+            notes="Uncollected for 4 days - Overdue automated reminder sent.",
+            notification_sent=True,
+        )
+
+        # 4. Sneha Reddy - Blinkit / Zepto (Food / Cold Storage)
+        p4 = PGParcel(
+            pg_id=pg.id,
+            customer_id=c3.id,
+            carrier="Blinkit / Zepto",
+            tracking_number="ZPT-448102",
+            package_type="Food / Perishable",
+            storage_location="Cold Storage / Fridge",
+            pickup_otp="5520",
+            status="Awaiting Pickup",
+            received_at=now - timedelta(minutes=40),
+            received_by="Security Guard Mohan",
+            notes="Keep refrigerated until resident collects.",
+            notification_sent=True,
+        )
+
+        # 5. Priya Patel - DTDC (Collected document)
+        p5 = PGParcel(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            carrier="DTDC",
+            tracking_number="DTDC-9921445",
+            package_type="Document / Envelope",
+            storage_location="Lobby Desk",
+            pickup_otp="1149",
+            status="Collected",
+            received_at=now - timedelta(days=5),
+            received_by="Caretaker Shankar",
+            collected_at=now - timedelta(days=4),
+            collected_by=c2.name,
+            notes="University marksheets envelope handed over.",
+            notification_sent=True,
+        )
+
+        db.add_all([p1, p2, p3, p4, p5])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -692,6 +789,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_utility_records(db, admin_user, pg1, customers)
             seed_staff_records(db, admin_user, pg1, customers)
             seed_asset_records(db, admin_user, pg1, customers)
+            seed_parcel_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1289,6 +1387,9 @@ def seed_sample_data(db: Session, admin_user: User):
 
         # Seed realistic Physical Assets & Inventory
         seed_asset_records(db, admin_user, pg1, customers)
+
+        # Seed realistic Resident Parcels & Deliveries
+        seed_parcel_records(db, admin_user, pg1, customers)
 
     print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, and assets seeded successfully!")
 
