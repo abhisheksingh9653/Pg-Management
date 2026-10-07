@@ -16,6 +16,7 @@ from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
+from app.models.inquiry import Inquiry
 
 __all__ = [
     "User",
@@ -43,5 +44,6 @@ __all__ = [
     "PGParcel",
     "TenantOnboarding",
     "ResidentGatePass",
+    "Inquiry",
 ]
 

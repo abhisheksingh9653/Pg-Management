@@ -2,7 +2,7 @@
 Automated End-to-End Simulation Script
 Verifies all backend endpoints, authentication flows, and frontend static assets.
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import sys
 import urllib.request
@@ -1527,8 +1527,183 @@ def main():
     assert status == 200, f"Delete gate pass failed: {del_gp}"
     print(f"  [PASS] Cleaned up Test Gate Pass Record #{admin_pass_id} successfully")
 
+    # =========================================================================
+    # STEP 24: Prospective Tenant Inquiries, Bed Reservation & Token Advance
+    #          CRM with 1-Click Resident Conversion
+    # =========================================================================
+    print("\n>>> STEP 24: Prospective Tenant Inquiries, Bed Reservation & Token Advance CRM")
+
+    # A. Admin queries Inquiries CRM stats ribbon
+    status, inq_stats = request(f"{BACKEND_BASE}/inquiries/stats?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Fetch inquiries stats failed: {inq_stats}"
+    assert "total_active_leads" in inq_stats
+    assert "site_visits_scheduled" in inq_stats
+    assert "reserved_beds_count" in inq_stats
+    assert "converted_this_month" in inq_stats
+    assert "total_token_advance_held" in inq_stats
+    print(f"  [PASS] Inquiries Stats Ribbon: Active Leads={inq_stats.get('total_active_leads')}, Visits={inq_stats.get('site_visits_scheduled')}, Beds Held={inq_stats.get('reserved_beds_count')}, Converted={inq_stats.get('converted_this_month')}, Token in Escrow=Rs.{inq_stats.get('total_token_advance_held')}")
+
+    # B. Admin logs new walk-in prospect inquiry
+    inq_movein = (date.today() + timedelta(days=7)).isoformat()
+    lead_payload = {
+        "pg_id": aarav_pg_id,
+        "prospect_name": "Devansh Gupta",
+        "phone": "9876543210",
+        "email": "devansh.gupta@example.com",
+        "gender": "Male",
+        "lead_source": "Walk-in",
+        "preferred_sharing": "Double",
+        "budget_max": 9000.0,
+        "expected_move_in_date": inq_movein,
+        "status": "New Inquiry",
+        "notes": "Looking for 2-sharing room with AC; works as software engineer."
+    }
+    status, created_lead = request(f"{BACKEND_BASE}/inquiries", method="POST", data=lead_payload, headers=auth_headers)
+    assert status == 201, f"Admin create inquiry failed: {created_lead}"
+    lead_id = created_lead.get("id")
+    lead_ref = created_lead.get("inquiry_number")
+    assert lead_id is not None
+    assert lead_ref is not None and lead_ref.startswith("INQ-"), f"Invalid ref: {lead_ref}"
+    assert created_lead.get("prospect_name") == "Devansh Gupta"
+    assert created_lead.get("status") == "New Inquiry"
+    print(f"  [PASS] Logged Prospect Lead #{lead_id}: Ref='{lead_ref}', Prospect='{created_lead.get('prospect_name')}', Status='{created_lead.get('status')}'")
+
+    # C. Public Lead Capture (Walk-in QR Code / Website Inquiry)
+    public_lead_payload = {
+        "pg_id": aarav_pg_id,
+        "prospect_name": "Rohit Verma",
+        "phone": "9876543219",
+        "email": "rohit.verma@example.com",
+        "gender": "Male",
+        "lead_source": "Website / QR Walk-in",
+        "preferred_sharing": "Single",
+        "budget_max": 12000.0,
+        "expected_move_in_date": (date.today() + timedelta(days=10)).isoformat(),
+        "notes": "Scanned QR code at gate reception."
+    }
+    status, public_lead = request(f"{BACKEND_BASE}/inquiries/public-capture", method="POST", data=public_lead_payload)
+    assert status == 201, f"Public capture inquiry failed: {public_lead}"
+    public_lead_id = public_lead.get("id")
+    public_lead_ref = public_lead.get("inquiry_number")
+    assert public_lead_id is not None
+    assert public_lead_ref is not None and public_lead_ref.startswith("INQ-")
+    assert public_lead.get("lead_source") == "Website / QR Walk-in"
+    print(f"  [PASS] Public Lead Captured #{public_lead_id}: Ref='{public_lead_ref}', Prospect='{public_lead.get('prospect_name')}' via QR Walk-in")
+
+    # D. Admin schedules site visit for Devansh
+    visit_dt = (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=11, minute=0, second=0, microsecond=0).isoformat()
+    update_lead_payload = {
+        "status": "Site Visit Scheduled",
+        "visit_scheduled_at": visit_dt,
+        "visit_notes": "Interested in 1st floor rooms; caretaker Ramesh will show room 101 and 102.",
+        "assigned_staff": "Ramesh Caretaker"
+    }
+    status, updated_lead = request(f"{BACKEND_BASE}/inquiries/{lead_id}", method="PUT", data=update_lead_payload, headers=auth_headers)
+    assert status == 200, f"Update inquiry visit failed: {updated_lead}"
+    assert updated_lead.get("status") == "Site Visit Scheduled"
+    assert updated_lead.get("assigned_staff") == "Ramesh Caretaker"
+    print(f"  [PASS] Scheduled Site Visit for Lead #{lead_id}: Status='{updated_lead.get('status')}', Assigned='{updated_lead.get('assigned_staff')}'")
+
+    # E. Bed Reservation with Token Advance Hold (Rs. 2,500 UPI Advance)
+    valid_until = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    reserve_payload = {
+        "room_number": "101",
+        "bed_number": "Bed B",
+        "token_amount_paid": 2500.0,
+        "token_payment_mode": "UPI",
+        "token_payment_ref": "UPI-INQ-998877",
+        "reservation_valid_until": valid_until,
+        "notes": "Rs 2,500 advance received. Bed B in room 101 held for 3 days."
+    }
+    status, reserved_lead = request(f"{BACKEND_BASE}/inquiries/{lead_id}/reserve-bed", method="POST", data=reserve_payload, headers=auth_headers)
+    assert status == 200, f"Reserve bed failed: {reserved_lead}"
+    assert reserved_lead.get("status") == "Bed Reserved (Token Paid)"
+    assert reserved_lead.get("token_status") == "Held"
+    assert reserved_lead.get("reserved_room_number") == "101"
+    assert reserved_lead.get("reserved_bed_number") == "Bed B"
+    assert float(reserved_lead.get("token_amount_paid")) == 2500.0
+    print(f"  [PASS] Bed Reservation Confirmed: Held Room 101 ({reserved_lead.get('reserved_bed_number')}) with Rs.{reserved_lead.get('token_amount_paid')} Token Advance (UPI)")
+
+    # F. 1-Click Resident Conversion: Auto-creates Customer, applies Token to Deposit, creates Form-10
+    convert_payload = {
+        "joining_date": date.today().isoformat(),
+        "monthly_rent": 8500.0,
+        "security_deposit": 17000.0,
+        "room_number": "101",
+        "bed_number": "Bed B",
+        "apply_token_to": "Security Deposit",
+        "emergency_contact_name": "Alok Gupta",
+        "emergency_contact_phone": "9876500000",
+        "id_proof_type": "Aadhaar Card",
+        "id_proof_number": "9988-7766-5544",
+        "notes": "1-click converted from inquiry CRM. Token advance credited to deposit."
+    }
+    status, conv_resp = request(f"{BACKEND_BASE}/inquiries/{lead_id}/convert", method="POST", data=convert_payload, headers=auth_headers)
+    assert status == 200, f"1-Click lead conversion failed: {conv_resp}"
+    assert conv_resp.get("status") == "Converted to Resident"
+    assert conv_resp.get("token_status") == "Applied to Rent/Deposit"
+    conv_cust_id = conv_resp.get("converted_customer_id")
+    assert conv_cust_id is not None
+    print(f"  [PASS] 1-Click Resident Conversion: Converted Lead #{lead_id} into Customer ID #{conv_cust_id} ('{conv_resp.get('prospect_name')}')")
+
+    # Verify created Customer record
+    status, new_cust = request(f"{BACKEND_BASE}/customers/{conv_cust_id}", headers=auth_headers)
+    assert status == 200, f"Fetch new customer failed: {new_cust}"
+    assert new_cust.get("name") == "Devansh Gupta"
+    assert new_cust.get("room_no") == "101"
+    assert new_cust.get("status") in {"active", "Active"}
+    print(f"  [PASS] Verified Active Resident Profile: Customer '{new_cust.get('name')}', Room {new_cust.get('room_no')}, Status '{new_cust.get('status')}'")
+
+    # Verify automatic Payment receipt generated for the Rs. 2,500 token advance
+    status, cust_payments = request(f"{BACKEND_BASE}/payments?customer_id={conv_cust_id}", headers=auth_headers)
+    assert status == 200, f"Fetch customer payments failed: {cust_payments}"
+    token_receipts = [p for p in cust_payments if float(p.get("amount_paid", 0)) == 2500.0]
+    assert len(token_receipts) >= 1, f"Token advance payment receipt not found in: {cust_payments}"
+    print(f"  [PASS] Token Advance Auto-Credited: Payment Receipt #{token_receipts[0].get('id')} for Rs.{token_receipts[0].get('amount_paid')} credited to Security Deposit Ledger")
+
+    # G. Release Reservation Test on Secondary Lead (Rohit Verma)
+    rohit_reserve_payload = {
+        "room_number": "102",
+        "bed_number": "Bed A",
+        "token_amount_paid": 1500.0,
+        "token_payment_mode": "UPI",
+        "token_payment_ref": "UPI-REFUND-1122"
+    }
+    status, rohit_reserved = request(f"{BACKEND_BASE}/inquiries/{public_lead_id}/reserve-bed", method="POST", data=rohit_reserve_payload, headers=auth_headers)
+    assert status == 200, f"Reserve bed for Rohit failed: {rohit_reserved}"
+    assert rohit_reserved.get("token_status") == "Held"
+
+    release_payload = {
+        "action": "refund",
+        "reason": "Prospect requested refund due to office relocation to North Bangalore."
+    }
+    status, released_lead = request(f"{BACKEND_BASE}/inquiries/{public_lead_id}/release-reservation", method="POST", data=release_payload, headers=auth_headers)
+    assert status == 200, f"Release reservation failed: {released_lead}"
+    assert released_lead.get("token_status") == "Refunded"
+    assert released_lead.get("reserved_room_number") is None
+    print(f"  [PASS] Released Reservation with Escrow Refund: Lead #{public_lead_id} bed hold released, token marked '{released_lead.get('token_status')}'")
+
+    # H. Export Inquiries Register CSV
+    status, csv_inquiries = request(f"{BACKEND_BASE}/inquiries/export?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export inquiries CSV failed"
+    assert "Devansh Gupta" in str(csv_inquiries)
+    assert lead_ref in str(csv_inquiries)
+    print(f"  [PASS] Exported Inquiries CRM CSV: Verified lead record in CSV export ({len(str(csv_inquiries))} bytes)")
+
+    # I. Cleanup Secondary Lead Record & Converted Customer Test Records
+    status, del_lead = request(f"{BACKEND_BASE}/inquiries/{public_lead_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete inquiry failed: {del_lead}"
+    print(f"  [PASS] Cleaned up Secondary Inquiry Lead #{public_lead_id} successfully")
+
+    # Cleanup converted test customer to keep database tidy
+    status, del_cust = request(f"{BACKEND_BASE}/customers/{conv_cust_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete customer failed: {del_cust}"
+    status, del_devansh = request(f"{BACKEND_BASE}/inquiries/{lead_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete devansh inquiry failed: {del_devansh}"
+    print(f"  [PASS] Cleaned up Devansh Customer #{conv_cust_id} and Inquiry #{lead_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 23 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 24 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

@@ -363,6 +363,22 @@
             <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="gatePassesActiveNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2 py-2 px-3 fw-medium"
+            id="nav-inquiries-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-inquiries"
+            type="button"
+            role="tab"
+            aria-controls="nav-inquiries"
+            aria-selected="false"
+          >
+            <i class="bi bi-person-lines-fill fs-6 text-success"></i>
+            <span>Inquiries & Bed Booking</span>
+            <span class="badge bg-success rounded-pill ms-1 d-none" id="inquiriesActiveNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -3808,6 +3824,219 @@
             </thead>
             <tbody id="gatePassesTableBody">
               <!-- Loaded dynamically by gate_passes.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB PANE: Prospective Tenant Inquiries & Bed Booking CRM       -->
+    <!-- ============================================================== -->
+    <div class="tab-pane fade" id="nav-inquiries" role="tabpanel" aria-labelledby="nav-inquiries-tab" tabindex="0">
+      <!-- Section Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="fw-bold mb-0 text-dark">Inquiries, Bed Booking & Token Advance CRM</h4>
+            <span class="badge bg-success text-white rounded-pill px-2 py-1">Lead Conversion Pipeline</span>
+          </div>
+          <p class="text-muted small mb-0 mt-1">
+            Capture prospective tenant leads, schedule site visits, hold rooms with advance token deposits, and convert to resident customers in 1 click.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" id="exportInquiriesCsvBtn">
+            <i class="bi bi-file-earmark-arrow-down fs-6"></i>
+            <span>Export Leads (CSV)</span>
+          </button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-3 border d-flex align-items-center gap-1" onclick="window.inquiriesManager.loadInquiries(); window.inquiriesManager.loadStats();">
+            <i class="bi bi-arrow-clockwise fs-6"></i>
+            <span>Refresh</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" onclick="window.inquiriesManager.openCreateInquiryModal()">
+            <i class="bi bi-plus-lg fs-6"></i>
+            <span>Log Walk-In / Phone Lead</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Metric Stats Ribbon -->
+      <div class="row g-3 mb-4">
+        <!-- Active Leads -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-success" style="font-size: 0.7rem; letter-spacing: 0.5px;">Active Leads</span>
+                <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-people-fill fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="inquiry-stat-active">0</h3>
+                <span class="small text-muted ms-2">prospects</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Site Visits Scheduled -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-primary" style="font-size: 0.7rem; letter-spacing: 0.5px;">Visits Scheduled</span>
+                <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-calendar2-check fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-primary mb-0" id="inquiry-stat-visits">0</h3>
+                <span class="small text-muted ms-2">site visits</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Beds Reserved (Token Paid) -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-warning" style="font-size: 0.7rem; letter-spacing: 0.5px;">Beds On Hold</span>
+                <div class="rounded-circle bg-warning-subtle text-warning p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-bookmark-check-fill fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-warning-emphasis mb-0" id="inquiry-stat-reserved">0</h3>
+                <span class="small text-muted ms-2">token held</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Conversions This Month -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-success" style="font-size: 0.7rem; letter-spacing: 0.5px;">Converted Residents</span>
+                <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-person-check-fill fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-success mb-0" id="inquiry-stat-converted">0</h3>
+                <span class="small text-muted ms-2">this month</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Token Advance Held (₹) -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fdf4ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.5px; color: #9333ea;">Token Advance Held</span>
+                <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="background-color: #f3e8ff; color: #9333ea; width: 32px; height: 32px;">
+                  <i class="bi bi-currency-rupee fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold mb-0" id="inquiry-stat-token-held" style="color: #9333ea;">₹0</h3>
+                <span class="small text-muted ms-2">in escrow</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Controls & Search Toolbar -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
+            <div class="btn-group btn-group-sm flex-wrap" role="group">
+              <button type="button" class="btn btn-primary inquiry-status-pill active" data-status="All">All Leads</button>
+              <button type="button" class="btn btn-outline-secondary inquiry-status-pill" data-status="New Inquiry">New Inquiries</button>
+              <button type="button" class="btn btn-outline-secondary inquiry-status-pill" data-status="Site Visit Scheduled">Site Visits</button>
+              <button type="button" class="btn btn-outline-secondary inquiry-status-pill" data-status="Bed Reserved (Token Paid)">Bed Reserved</button>
+              <button type="button" class="btn btn-outline-secondary inquiry-status-pill" data-status="Converted to Resident">Converted</button>
+              <button type="button" class="btn btn-outline-secondary inquiry-status-pill" data-status="Lost / Dropped">Lost</button>
+            </div>
+          </div>
+          <div class="row g-2 align-items-center">
+            <!-- Property Filter -->
+            <div class="col-12 col-md-3">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-building"></i></span>
+                <select class="form-select border-start-0" id="inquiry-pg-filter">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Lead Source Filter -->
+            <div class="col-6 col-md-3">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-funnel"></i></span>
+                <select class="form-select border-start-0" id="inquiry-source-filter">
+                  <option value="All">All Sources</option>
+                  <option value="Google Maps">Google Maps</option>
+                  <option value="Walk-in">Walk-in</option>
+                  <option value="Website / QR Walk-in">Website / QR</option>
+                  <option value="Referral">Referral</option>
+                  <option value="JustDial / Web">JustDial / Web</option>
+                  <option value="Phone Call">Phone Call</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Preferred Sharing Filter -->
+            <div class="col-6 col-md-2">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-grid"></i></span>
+                <select class="form-select border-start-0" id="inquiry-sharing-filter">
+                  <option value="All">All Sharing</option>
+                  <option value="Single">Single Room</option>
+                  <option value="Double">Double Sharing</option>
+                  <option value="Triple">Triple Sharing</option>
+                  <option value="Four">Four Sharing</option>
+                  <option value="Flexible">Flexible</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div class="col-12 col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control border-start-0" id="inquiry-search-input" placeholder="Search prospect, phone, ref number..." />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inquiries Table Card -->
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                <th class="ps-3">Inquiry Ref & Date</th>
+                <th>Prospect Details</th>
+                <th>Preference & Budget</th>
+                <th>Source & Property</th>
+                <th>Pipeline Status</th>
+                <th>Bed Hold & Token Advance</th>
+                <th class="pe-3 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inquiriesTableBody">
+              <!-- Loaded dynamically by inquiries.js -->
             </tbody>
           </table>
         </div>
@@ -9061,6 +9290,452 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MILESTONE 24: PROSPECTIVE TENANT INQUIRIES & BED RESERVATION MODALS -->
+  <!-- ========================================================================= -->
+
+  <!-- Modal 1: Create / Log New Inquiry -->
+  <div class="modal fade" id="createInquiryModal" tabindex="-1" aria-labelledby="createInquiryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title" id="createInquiryModalLabel">
+            <i class="bi bi-person-plus-fill me-2"></i>Log Walk-in / Phone Lead
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="createInquiryForm">
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="new-inquiry-pg-id" class="form-label fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select id="new-inquiry-pg-id" class="form-select" required></select>
+              </div>
+              <div class="col-md-6">
+                <label for="new-inquiry-source" class="form-label fw-semibold">Lead Source <span class="text-danger">*</span></label>
+                <select id="new-inquiry-source" class="form-select" required>
+                  <option value="Walk-in" selected>Walk-in</option>
+                  <option value="Google Maps">Google Maps</option>
+                  <option value="Website / QR Walk-in">Website / QR Walk-in</option>
+                  <option value="Phone Call">Phone Call</option>
+                  <option value="Referral">Referral</option>
+                  <option value="JustDial / Web">JustDial / Web</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="new-inquiry-name" class="form-label fw-semibold">Prospect Full Name <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-person"></i></span>
+                  <input type="text" id="new-inquiry-name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label for="new-inquiry-phone" class="form-label fw-semibold">Mobile Phone <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                  <input type="tel" id="new-inquiry-phone" class="form-control" placeholder="10-digit number" required>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="new-inquiry-email" class="form-label fw-semibold">Email Address (Optional)</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                  <input type="email" id="new-inquiry-email" class="form-control" placeholder="prospect@example.com">
+                </div>
+              </div>
+              <div class="col-md-3">
+                <label for="new-inquiry-gender" class="form-label fw-semibold">Gender</label>
+                <select id="new-inquiry-gender" class="form-select">
+                  <option value="Male" selected>Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="new-inquiry-status" class="form-label fw-semibold">Initial Status</label>
+                <select id="new-inquiry-status" class="form-select">
+                  <option value="New Inquiry" selected>New Inquiry</option>
+                  <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+                  <option value="Visited / Interested">Visited / Interested</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="new-inquiry-sharing" class="form-label fw-semibold">Preferred Sharing</label>
+                <select id="new-inquiry-sharing" class="form-select">
+                  <option value="Double" selected>Double Sharing</option>
+                  <option value="Single">Single Room</option>
+                  <option value="Triple">Triple Sharing</option>
+                  <option value="Four">Four Sharing</option>
+                  <option value="Flexible">Flexible</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="new-inquiry-budget" class="form-label fw-semibold">Max Monthly Budget (₹)</label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" id="new-inquiry-budget" class="form-control" value="8500" step="500">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label for="new-inquiry-movein" class="form-label fw-semibold">Target Move-in Date</label>
+                <input type="date" id="new-inquiry-movein" class="form-control">
+              </div>
+
+              <div class="col-12">
+                <label for="new-inquiry-notes" class="form-label fw-semibold">Notes / Requirements</label>
+                <textarea id="new-inquiry-notes" class="form-control" rows="2" placeholder="e.g. Looking for AC room with balcony, working at tech park."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="saveInquiryBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+              <i class="bi bi-check-lg me-1"></i>Save Lead
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Reserve Bed & Accept Token Advance -->
+  <div class="modal fade" id="reserveBedModal" tabindex="-1" aria-labelledby="reserveBedModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-warning text-dark">
+          <h5 class="modal-title fw-bold" id="reserveBedModalLabel">
+            <i class="bi bi-bookmark-check-fill me-2"></i>Reserve Bed & Accept Token Advance
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="reserveBedForm">
+          <input type="hidden" id="reserve-inquiry-id">
+          <div class="modal-body p-4">
+            <!-- Prospect Summary Card -->
+            <div class="card bg-light border-0 rounded-3 p-3 mb-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="text-muted small d-block">Prospect:</span>
+                  <span class="fw-bold text-dark fs-6" id="reserve-prospect-name">-</span>
+                </div>
+                <div>
+                  <span class="badge bg-secondary font-monospace" id="reserve-inquiry-number">-</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="reserve-room-number" class="form-label fw-semibold">Select Room <span class="text-danger">*</span></label>
+                <select id="reserve-room-number" class="form-select" required></select>
+              </div>
+              <div class="col-md-6">
+                <label for="reserve-bed-number" class="form-label fw-semibold">Bed Identifier <span class="text-danger">*</span></label>
+                <input type="text" id="reserve-bed-number" class="form-control" value="Bed A" placeholder="e.g. Bed A, Bed 1" required>
+              </div>
+
+              <div class="col-md-6">
+                <label for="reserve-token-amount" class="form-label fw-semibold">Token Amount (₹) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" id="reserve-token-amount" class="form-control" value="2000" min="500" step="100" required>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label for="reserve-payment-mode" class="form-label fw-semibold">Payment Mode <span class="text-danger">*</span></label>
+                <select id="reserve-payment-mode" class="form-select" required>
+                  <option value="UPI" selected>UPI / QR Code</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Bank Transfer">Bank Transfer / IMPS</option>
+                  <option value="Card">Debit / Credit Card</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="reserve-payment-ref" class="form-label fw-semibold">Txn Ref / UTR (Optional)</label>
+                <input type="text" id="reserve-payment-ref" class="form-control" placeholder="UPI Ref / Receipt #">
+              </div>
+              <div class="col-md-6">
+                <label for="reserve-valid-until" class="form-label fw-semibold">Hold Valid Until</label>
+                <input type="datetime-local" id="reserve-valid-until" class="form-control">
+              </div>
+
+              <div class="col-12">
+                <label for="reserve-notes" class="form-label fw-semibold">Reservation Notes</label>
+                <textarea id="reserve-notes" class="form-control" rows="2" placeholder="e.g. Promised window view bed; balance rent due on move-in."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="confirmReserveBtn" class="btn btn-warning rounded-pill px-4 fw-semibold text-dark">
+              <i class="bi bi-lock-fill me-1"></i>Confirm Bed Hold & Accept Token
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 1-Click Convert Lead to Resident -->
+  <div class="modal fade" id="convertLeadModal" tabindex="-1" aria-labelledby="convertLeadModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title" id="convertLeadModalLabel">
+            <i class="bi bi-person-check-fill me-2"></i>1-Click Convert Lead to Resident
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="convertLeadForm">
+          <input type="hidden" id="convert-inquiry-id">
+          <div class="modal-body p-4">
+            <!-- Prospect Summary & Token Escrow Credit Preview -->
+            <div class="card bg-light border-0 rounded-3 p-3 mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <span class="text-muted small">Converting Prospect:</span>
+                  <div class="fw-bold fs-6 text-dark" id="convert-prospect-name">-</div>
+                  <div class="small text-muted"><i class="bi bi-telephone me-1"></i><span id="convert-prospect-phone">-</span></div>
+                </div>
+                <div>
+                  <span class="badge bg-secondary font-monospace" id="convert-inquiry-number">-</span>
+                </div>
+              </div>
+              <div id="convert-token-credit-info" class="mt-2"></div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="convert-room-number" class="form-label fw-semibold">Assigned Room <span class="text-danger">*</span></label>
+                <select id="convert-room-number" class="form-select" required></select>
+              </div>
+              <div class="col-md-6">
+                <label for="convert-bed-number" class="form-label fw-semibold">Assigned Bed <span class="text-danger">*</span></label>
+                <input type="text" id="convert-bed-number" class="form-control" value="Bed A" required>
+              </div>
+
+              <div class="col-md-4">
+                <label for="convert-join-date" class="form-label fw-semibold">Joining / Move-in Date <span class="text-danger">*</span></label>
+                <input type="date" id="convert-join-date" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label for="convert-rent" class="form-label fw-semibold">Agreed Monthly Rent (₹) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" id="convert-rent" class="form-control" value="8500" min="1000" step="100" required>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label for="convert-deposit" class="form-label fw-semibold">Security Deposit (₹) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" id="convert-deposit" class="form-control" value="17000" min="0" step="500" required>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="convert-apply-token" class="form-label fw-semibold">Credit Token Advance Towards</label>
+                <select id="convert-apply-token" class="form-select">
+                  <option value="Security Deposit" selected>Security Deposit Ledger</option>
+                  <option value="First Month Rent">First Month Rent</option>
+                </select>
+                <div class="form-text small">Automatically records an advance Payment receipt for resident.</div>
+              </div>
+              <div class="col-md-3">
+                <label for="convert-id-type" class="form-label fw-semibold">KYC ID Type</label>
+                <select id="convert-id-type" class="form-select">
+                  <option value="Aadhaar Card" selected>Aadhaar Card</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Driving License">Driving License</option>
+                  <option value="Voter ID">Voter ID</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="convert-id-number" class="form-label fw-semibold">ID Number</label>
+                <input type="text" id="convert-id-number" class="form-control" placeholder="ID Number">
+              </div>
+
+              <div class="col-md-6">
+                <label for="convert-guardian-name" class="form-label fw-semibold">Emergency / Guardian Name</label>
+                <input type="text" id="convert-guardian-name" class="form-control" placeholder="Guardian / Parent Name">
+              </div>
+              <div class="col-md-6">
+                <label for="convert-guardian-phone" class="form-label fw-semibold">Guardian Phone</label>
+                <input type="tel" id="convert-guardian-phone" class="form-control" placeholder="Guardian Phone">
+              </div>
+
+              <div class="col-12">
+                <label for="convert-notes" class="form-label fw-semibold">Special Terms / Onboarding Notes</label>
+                <textarea id="convert-notes" class="form-control" rows="2" placeholder="e.g. Form-10 police verification pending, key handed over."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="confirmConvertBtn" class="btn btn-success rounded-pill px-4 fw-semibold">
+              <i class="bi bi-person-check-fill me-1"></i>Confirm 1-Click Conversion
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Update Lead / Schedule Site Visit -->
+  <div class="modal fade" id="editInquiryModal" tabindex="-1" aria-labelledby="editInquiryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title" id="editInquiryModalLabel">
+            <i class="bi bi-pencil-square me-2"></i>Update Lead / Schedule Site Visit
+          </h5>
+          <span class="badge bg-light text-dark font-monospace ms-2" id="edit-inquiry-ref">-</span>
+          <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="editInquiryForm">
+          <input type="hidden" id="edit-inquiry-id">
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="edit-prospect-name" class="form-label fw-semibold">Prospect Full Name <span class="text-danger">*</span></label>
+                <input type="text" id="edit-prospect-name" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label for="edit-phone" class="form-label fw-semibold">Mobile Phone <span class="text-danger">*</span></label>
+                <input type="tel" id="edit-phone" class="form-control" required>
+              </div>
+
+              <div class="col-md-6">
+                <label for="edit-email" class="form-label fw-semibold">Email Address</label>
+                <input type="email" id="edit-email" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label for="edit-status" class="form-label fw-semibold">Pipeline Status <span class="text-danger">*</span></label>
+                <select id="edit-status" class="form-select" required>
+                  <option value="New Inquiry">New Inquiry</option>
+                  <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+                  <option value="Visited / Interested">Visited / Interested</option>
+                  <option value="Bed Reserved (Token Paid)">Bed Reserved (Token Paid)</option>
+                  <option value="Converted to Resident">Converted to Resident</option>
+                  <option value="Lost / Dropped">Lost / Dropped</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="edit-sharing" class="form-label fw-semibold">Preferred Sharing</label>
+                <select id="edit-sharing" class="form-select">
+                  <option value="Single">Single Room</option>
+                  <option value="Double">Double Sharing</option>
+                  <option value="Triple">Triple Sharing</option>
+                  <option value="Four">Four Sharing</option>
+                  <option value="Flexible">Flexible</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="edit-budget" class="form-label fw-semibold">Max Budget (₹)</label>
+                <input type="number" id="edit-budget" class="form-control" step="500">
+              </div>
+              <div class="col-md-4">
+                <label for="edit-assigned-staff" class="form-label fw-semibold">Assigned Staff / Caretaker</label>
+                <input type="text" id="edit-assigned-staff" class="form-control" placeholder="Staff Name">
+              </div>
+
+              <!-- Site Visit Scheduling Box -->
+              <div class="col-12">
+                <div class="card bg-light border-0 rounded-3 p-3">
+                  <h6 class="fw-bold text-dark mb-2"><i class="bi bi-calendar2-check me-2 text-primary"></i>Site Visit Details</h6>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label for="edit-visit-time" class="form-label fw-semibold">Scheduled Visit Date & Time</label>
+                      <input type="datetime-local" id="edit-visit-time" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                      <label for="edit-visit-notes" class="form-label fw-semibold">Visit Feedback / Observations</label>
+                      <input type="text" id="edit-visit-notes" class="form-control" placeholder="e.g. Liked 2nd floor room, requested wifi speed test.">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="edit-notes" class="form-label fw-semibold">General Follow-up Notes</label>
+                <textarea id="edit-notes" class="form-control" rows="2"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label for="edit-lost-reason" class="form-label fw-semibold">Lost / Dropped Reason (If dropped)</label>
+                <textarea id="edit-lost-reason" class="form-control" rows="2" placeholder="e.g. Found room closer to college, budget mismatch."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="saveEditInquiryBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+              <i class="bi bi-check-lg me-1"></i>Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Release Bed Hold & Token Escrow -->
+  <div class="modal fade" id="releaseReservationModal" tabindex="-1" aria-labelledby="releaseReservationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="releaseReservationModalLabel">
+            <i class="bi bi-x-circle-fill me-2"></i>Release Bed Hold & Token Escrow
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="releaseReservationForm">
+          <input type="hidden" id="release-inquiry-id">
+          <div class="modal-body p-4">
+            <div class="card bg-light border-0 rounded-3 p-3 mb-3 text-start">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Prospect Name:</span>
+                <span class="fw-bold text-dark" id="release-prospect-name">-</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Held Room & Bed:</span>
+                <span id="release-bed-info">-</span>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-muted">Escrow Token Paid:</span>
+                <span id="release-token-amount">-</span>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="release-action" class="form-label fw-semibold">Escrow Settlement Action <span class="text-danger">*</span></label>
+                <select id="release-action" class="form-select" required>
+                  <option value="refund" selected>Refund Token to Prospect</option>
+                  <option value="forfeit">Forfeit Token (Non-refundable retained)</option>
+                </select>
+                <div class="form-text small">Releasing makes the room bed instantly available for other inquiries.</div>
+              </div>
+              <div class="col-12">
+                <label for="release-reason" class="form-label fw-semibold">Reason for Release</label>
+                <textarea id="release-reason" class="form-control" rows="2" placeholder="e.g. Prospect cancelled due to change in college plans."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="confirmReleaseBtn" class="btn btn-danger rounded-pill px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i>Confirm Release
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -9087,6 +9762,7 @@
   <script src="js/parcels.js"></script>
   <script src="js/onboarding.js"></script>
   <script src="js/gate_passes.js"></script>
+  <script src="js/inquiries.js"></script>
   
   <script>
     // Enforce authentication gate

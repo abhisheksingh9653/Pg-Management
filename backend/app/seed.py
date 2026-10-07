@@ -18,6 +18,7 @@ from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
+from app.models.inquiry import Inquiry
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -963,6 +964,129 @@ def seed_gate_pass_records(db: Session, admin_user: User, pg: PG, customers: lis
         db.commit()
 
 
+def seed_inquiry_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed prospective tenant inquiries, scheduled visits, and bed reservations with token advance."""
+    existing = db.query(Inquiry).filter(Inquiry.pg_id == pg.id).count()
+    if existing == 0:
+        print(f"[SEED] Creating prospective tenant inquiries & bed reservations for {pg.name}...")
+        now = datetime.now(timezone.utc)
+        today = date.today()
+
+        # 1. New Phone Inquiry: Rohan Verma looking for 2-sharing
+        inq1 = Inquiry(
+            pg_id=pg.id,
+            inquiry_number="INQ-202610-1011",
+            prospect_name="Rohan Verma",
+            phone="9876543110",
+            email="rohan.verma@example.com",
+            gender="Male",
+            lead_source="Google Maps",
+            preferred_sharing="2-Sharing",
+            budget_max=8500.0,
+            expected_move_in_date=today + timedelta(days=10),
+            status="New Inquiry",
+            assigned_staff="Operations Manager",
+            notes="Working at Oracle tech park. Needs AC 2-sharing room with food included.",
+            created_at=now - timedelta(days=1),
+        )
+
+        # 2. Site Visit Scheduled: Ananya Deshmukh visiting tomorrow
+        inq2 = Inquiry(
+            pg_id=pg.id,
+            inquiry_number="INQ-202610-2045",
+            prospect_name="Ananya Deshmukh",
+            phone="9823019888",
+            email="ananya.d@example.com",
+            gender="Female",
+            lead_source="Walk-in",
+            preferred_sharing="Single Room",
+            budget_max=14000.0,
+            expected_move_in_date=today + timedelta(days=7),
+            status="Site Visit Scheduled",
+            visit_scheduled_at=now + timedelta(days=1, hours=3),
+            assigned_staff="Warden",
+            next_follow_up_date=today + timedelta(days=1),
+            notes="Looking for private balcony single room. Visiting with father tomorrow at 3:00 PM.",
+            created_at=now - timedelta(days=2),
+        )
+
+        # 3. Bed Reserved (Token Advance Paid): Kartik Iyer holding Room 202 Bed B (Rs. 2000 UPI Token Advance)
+        inq3 = Inquiry(
+            pg_id=pg.id,
+            inquiry_number="INQ-202610-3889",
+            prospect_name="Kartik Iyer",
+            phone="9845012377",
+            email="kartik.iyer@example.com",
+            gender="Male",
+            lead_source="Referral",
+            preferred_sharing="2-Sharing",
+            budget_max=9000.0,
+            expected_move_in_date=today + timedelta(days=5),
+            status="Bed Reserved (Token Paid)",
+            visit_conducted_at=now - timedelta(days=1),
+            visit_notes="Visited premises yesterday and liked Room 202. Paid Rs. 2,000 token advance via UPI.",
+            reserved_room_number="202",
+            reserved_bed_number="Bed B",
+            token_amount_paid=2000.0,
+            token_payment_mode="UPI",
+            token_payment_ref="UPI/TKN/2026/99410",
+            token_paid_at=now - timedelta(hours=18),
+            reservation_valid_until=now + timedelta(days=3),
+            token_status="Held",
+            assigned_staff="Property Manager",
+            notes="Bed reserved until move-in date. Balance deposit and rent to be settled on key handover.",
+            created_at=now - timedelta(days=3),
+        )
+
+        # 4. Converted Resident: Aarav Sharma (previously converted from Inquiry)
+        inq4 = Inquiry(
+            pg_id=pg.id,
+            inquiry_number="INQ-202609-0812",
+            prospect_name="Aarav Sharma",
+            phone="9876543210",
+            email="aarav.sharma@example.com",
+            gender="Male",
+            lead_source="JustDial / Web",
+            preferred_sharing="2-Sharing",
+            budget_max=8000.0,
+            expected_move_in_date=today - timedelta(days=30),
+            status="Converted to Resident",
+            reserved_room_number="101",
+            reserved_bed_number="Bed A",
+            token_amount_paid=1500.0,
+            token_payment_mode="UPI",
+            token_payment_ref="UPI/TKN/2026/0812",
+            token_paid_at=now - timedelta(days=32),
+            token_status="Applied to Rent/Deposit",
+            converted_customer_id=customers[0].id if customers else None,
+            conversion_date=today - timedelta(days=30),
+            notes="Joined smoothly and token advance adjusted into security deposit ledger.",
+            created_at=now - timedelta(days=35),
+        )
+
+        # 5. Lost Lead: Rahul Gupta (Found other accommodation closer to office)
+        inq5 = Inquiry(
+            pg_id=pg.id,
+            inquiry_number="INQ-202610-0199",
+            prospect_name="Rahul Gupta",
+            phone="9811099881",
+            email="rahul.g@example.com",
+            gender="Male",
+            lead_source="Phone Call",
+            preferred_sharing="3-Sharing",
+            budget_max=6000.0,
+            expected_move_in_date=today + timedelta(days=2),
+            status="Lost / Dropped",
+            lost_reason="Selected accommodation closer to office in Whitefield",
+            assigned_staff="Front Desk",
+            notes="Called back to inform he finalized a hostel walking distance from his tech park.",
+            created_at=now - timedelta(days=6),
+        )
+
+        db.add_all([inq1, inq2, inq3, inq4, inq5])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -983,6 +1107,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_parcel_records(db, admin_user, pg1, customers)
             seed_onboarding_records(db, admin_user, pg1, customers)
             seed_gate_pass_records(db, admin_user, pg1, customers)
+            seed_inquiry_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1590,7 +1715,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Resident Gate Passes & Curfew Monitoring
         seed_gate_pass_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, and gate passes seeded successfully!")
+        # Seed realistic Prospective Inquiries & Bed Reservations
+        seed_inquiry_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, and inquiries seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
