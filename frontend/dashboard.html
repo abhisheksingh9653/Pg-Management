@@ -411,6 +411,22 @@
             <span class="badge bg-danger rounded-pill ms-1 d-none" id="vendorNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2 py-2 px-3 fw-medium"
+            id="nav-access-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-access"
+            type="button"
+            role="tab"
+            aria-controls="nav-access"
+            aria-selected="false"
+          >
+            <i class="bi bi-person-badge-fill fs-6 text-info"></i>
+            <span>Access Control & RFID</span>
+            <span class="badge bg-info rounded-pill ms-1" id="accessNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -4503,6 +4519,311 @@
         </div>
       </div>
     </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB PANE: Biometric, RFID & Smart Turnstile Access Control Desk -->
+    <!-- ============================================================== -->
+    <div class="tab-pane fade" id="nav-access" role="tabpanel" aria-labelledby="nav-access-tab" tabindex="0">
+      <!-- Section Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="fw-bold mb-0 text-dark">Smart Turnstiles & Access Control Desk</h4>
+            <span class="badge bg-info text-dark rounded-pill px-2 py-1">Physical Security & Automated Curfew</span>
+          </div>
+          <p class="text-muted small mb-0 mt-1">
+            Real-time biometric turnstile telemetry, RFID keycard directory, curfew lockout enforcement (22:30 - 06:00), and emergency lockdown overrides.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-file-earmark-arrow-down fs-6"></i>
+              <span>Export CSV</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+              <li><a class="dropdown-item small" href="#" id="access-export-logs-btn"><i class="bi bi-journal-text me-2"></i>Export Telemetry Logs</a></li>
+              <li><a class="dropdown-item small" href="#" id="access-export-devices-btn"><i class="bi bi-hdd-network me-2"></i>Export Devices List</a></li>
+              <li><a class="dropdown-item small" href="#" id="access-export-creds-btn"><i class="bi bi-credit-card me-2"></i>Export Credentials Directory</a></li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-3 border d-flex align-items-center gap-1" onclick="if(window.accessControlMgr) window.accessControlMgr.init();">
+            <i class="bi bi-arrow-clockwise fs-6"></i>
+            <span>Refresh</span>
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" onclick="if(window.accessControlMgr) window.accessControlMgr.openDeviceOverrideModal();">
+            <i class="bi bi-shield-slash-fill fs-6"></i>
+            <span>Emergency Override</span>
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" onclick="if(window.accessControlMgr) window.accessControlMgr.openCreateCredentialModal();">
+            <i class="bi bi-credit-card-2-front-fill fs-6"></i>
+            <span>Issue Keycard / Bio</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold d-flex align-items-center gap-1" onclick="if(window.accessControlMgr) window.accessControlMgr.openCreateDeviceModal();">
+            <i class="bi bi-plus-circle-fill fs-6"></i>
+            <span>Register Terminal</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Metric Ribbon -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3 col-xl-3">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Terminals</span>
+              <div class="rounded-3 p-1 bg-primary-subtle text-primary">
+                <i class="bi bi-hdd-network-fill fs-6"></i>
+              </div>
+            </div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <h3 class="fw-bold text-dark mb-0" id="stat-total-devices">0</h3>
+              <small class="text-success fw-semibold"><span id="stat-online-devices">0</span> Online</small>
+            </div>
+            <span class="text-muted small">Turnstiles & Biometrics</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-3 col-xl-3">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Active Credentials</span>
+              <div class="rounded-3 p-1 bg-success-subtle text-success">
+                <i class="bi bi-person-badge-fill fs-6"></i>
+              </div>
+            </div>
+            <h3 class="fw-bold text-success mb-0 mt-1" id="stat-active-credentials">0</h3>
+            <span class="text-muted small">RFID & Fingerprints</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-3 col-xl-3">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Today's Punches</span>
+              <div class="rounded-3 p-1 bg-info-subtle text-info">
+                <i class="bi bi-arrow-left-right fs-6"></i>
+              </div>
+            </div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <h3 class="fw-bold text-info-emphasis mb-0" id="stat-today-punches">0</h3>
+              <small class="text-muted"><span id="stat-today-entries">0</span> In / <span id="stat-today-exits">0</span> Out</small>
+            </div>
+            <span class="text-muted small">Passage telemetry</span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-3 col-xl-3">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">Curfew Lockouts</span>
+              <div class="rounded-3 p-1 bg-danger-subtle text-danger">
+                <i class="bi bi-moon-stars-fill fs-6"></i>
+              </div>
+            </div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <h3 class="fw-bold text-danger mb-0" id="stat-curfew-lockouts">0</h3>
+              <small class="text-danger fw-semibold"><span id="stat-security-alerts">0</span> Total Alerts</small>
+            </div>
+            <span class="text-muted small">Late entry blocks & denied</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & Filter Toolbar -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+          <div class="row g-2 align-items-center">
+            <!-- Property Filter -->
+            <div class="col-md-3">
+              <select id="access-pg-filter" class="form-select form-select-sm">
+                <option value="">All PG Properties</option>
+              </select>
+            </div>
+
+            <!-- Sub-Desk Switcher -->
+            <div class="col-md-5 d-flex gap-2 justify-content-center flex-wrap">
+              <button type="button" class="btn btn-primary rounded-pill px-3 py-1 fw-semibold text-white" id="view-subdesk-devices">
+                <i class="bi bi-hdd-network me-1"></i>Terminals
+              </button>
+              <button type="button" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-semibold" id="view-subdesk-credentials">
+                <i class="bi bi-credit-card me-1"></i>Credentials
+              </button>
+              <button type="button" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-semibold" id="view-subdesk-logs">
+                <i class="bi bi-broadcast me-1"></i>Telemetry Feed
+              </button>
+              <button type="button" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-semibold" id="view-subdesk-simulator">
+                <i class="bi bi-play-circle me-1"></i>Simulator
+              </button>
+            </div>
+
+            <!-- Search -->
+            <div class="col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0">
+                  <i class="bi bi-search text-muted"></i>
+                </span>
+                <input
+                  type="text"
+                  id="access-search-input"
+                  class="form-control border-start-0 bg-light"
+                  placeholder="Search device, card UID, resident..."
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 1: Smart Terminals & Turnstiles -->
+      <div id="subdesk-access-devices">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3" style="width: 140px;">Terminal Code</th>
+                  <th>Device & Location</th>
+                  <th>Hardware Type</th>
+                  <th>IP / Interface</th>
+                  <th>Status</th>
+                  <th>Curfew Hours</th>
+                  <th>Emergency Mode</th>
+                  <th class="pe-3 text-end" style="width: 140px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="access-devices-table-body">
+                <!-- Loaded dynamically by access_control.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 2: Credentials Directory -->
+      <div id="subdesk-access-credentials" class="d-none">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3" style="width: 140px;">Card / Token UID</th>
+                  <th>Holder & Resident</th>
+                  <th>Credential Type</th>
+                  <th>Access Tier</th>
+                  <th>Status</th>
+                  <th>Curfew Exemption</th>
+                  <th>Allowed Floors</th>
+                  <th class="pe-3 text-end" style="width: 180px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="access-credentials-table-body">
+                <!-- Loaded dynamically by access_control.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 3: Live Telemetry Event Logs -->
+      <div id="subdesk-access-logs" class="d-none">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-3" style="width: 150px;">Timestamp</th>
+                  <th>Terminal / Location</th>
+                  <th>Card UID</th>
+                  <th>Holder Name</th>
+                  <th>Direction</th>
+                  <th>Access Result</th>
+                  <th>Reason / Policy</th>
+                </tr>
+              </thead>
+              <tbody id="access-logs-table-body">
+                <!-- Loaded dynamically by access_control.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Desk 4: Turnstile Hardware Punch Simulator -->
+      <div id="subdesk-access-simulator" class="d-none">
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <div class="rounded-circle bg-primary-subtle text-primary p-2">
+                  <i class="bi bi-cpu-fill fs-5"></i>
+                </div>
+                <div>
+                  <h5 class="fw-bold mb-0 text-dark">Hardware Punch / Scan Simulator</h5>
+                  <small class="text-muted">Simulate physical RFID swipe or biometric thumbprint on any reader</small>
+                </div>
+              </div>
+
+              <form id="simulator-punch-form">
+                <div class="mb-3">
+                  <label for="sim-device-code" class="form-label small fw-semibold">Target Reader Terminal <span class="text-danger">*</span></label>
+                  <select class="form-select" id="sim-device-code" required></select>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold d-block">Quick Select Preset Credential:</label>
+                  <div id="sim-card-presets" class="d-flex flex-wrap gap-1 mb-2">
+                    <!-- Populated by JS -->
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label for="sim-card-uid" class="form-label small fw-semibold">Scanned Card UID / Biometric Hash <span class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <span class="input-group-text font-monospace bg-light"><i class="bi bi-upc-scan"></i></span>
+                    <input type="text" class="form-control font-monospace" id="sim-card-uid" placeholder="e.g. RFID-2610-10001" required />
+                  </div>
+                </div>
+
+                <div class="mb-4">
+                  <label class="form-label small fw-semibold d-block">Passage Direction:</label>
+                  <div class="btn-group w-100" role="group">
+                    <input type="radio" class="btn-check" name="sim-direction" id="sim-dir-entry" value="Entry" checked>
+                    <label class="btn btn-outline-primary" for="sim-dir-entry"><i class="bi bi-arrow-right me-1"></i>Entry (Inbound)</label>
+
+                    <input type="radio" class="btn-check" name="sim-direction" id="sim-dir-exit" value="Exit">
+                    <label class="btn btn-outline-secondary" for="sim-dir-exit"><i class="bi bi-arrow-left me-1"></i>Exit (Outbound)</label>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 rounded-pill py-2 fw-semibold">
+                  <i class="bi bi-play-fill fs-5 me-1 align-middle"></i>Simulate Tap & Execute Webhook
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+              <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-reception-4 text-success me-2"></i>Live Relay & Controller Feedback</h5>
+              <div id="sim-result-card" class="d-none mb-3">
+                <!-- Result alert rendered by JS -->
+              </div>
+              <div class="p-3 bg-light rounded-3 border small text-muted">
+                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-info-circle me-1 text-primary"></i>How the Curfew Engine Works:</h6>
+                <ul class="mb-0 ps-3">
+                  <li><strong>Curfew Hours:</strong> Configurable per device (Default: 22:30 to 06:00).</li>
+                  <li><strong>Lockout Policy:</strong> Non-exempt standard residents are automatically denied passage during curfew.</li>
+                  <li><strong>Exemptions:</strong> VIP All-Access, Staff Maintenance, and credentials marked with <em>24/7 Curfew Exempt</em> pass freely.</li>
+                  <li><strong>Emergency Overrides:</strong> <em>Lockdown</em> locks all gates; <em>Fire Safety Free Exit</em> unconditionally unlocks outbound passages.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   </main>
 
@@ -11155,6 +11476,245 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODALS: Milestone 27 Access Control, Devices & Credentials     -->
+  <!-- ============================================================== -->
+
+  <!-- 1. Register / Edit Access Terminal Modal -->
+  <div class="modal fade" id="createAccessDeviceModal" tabindex="-1" aria-labelledby="deviceModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <form id="create-device-form" autocomplete="off">
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title fw-bold" id="deviceModalTitle">
+              <i class="bi bi-hdd-network-fill me-2"></i>Register Access Device / Turnstile
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="dev-pg-id" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="dev-pg-id" required></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="dev-name" class="form-label small fw-semibold">Terminal / Reader Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="dev-name" placeholder="e.g. North Lobby Turnstile A" required />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-code" class="form-label small fw-semibold">Device Code (Auto if empty)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="dev-code" placeholder="e.g. DEV-2610-001" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-type" class="form-label small fw-semibold">Hardware Type</label>
+                <select class="form-select form-select-sm" id="dev-type">
+                  <option value="Turnstile">Tripod / Flap Turnstile</option>
+                  <option value="RFID Door Lock">RFID Magnetic Door Lock</option>
+                  <option value="Biometric Fingerprint">Optical Fingerprint Reader</option>
+                  <option value="Face Recognition Terminal">AI Face Recognition Terminal</option>
+                  <option value="Boom Barrier">Motorized Boom Barrier</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-direction" class="form-label small fw-semibold">Direction Mode</label>
+                <select class="form-select form-select-sm" id="dev-direction">
+                  <option value="Bi-directional">Bi-directional (Entry & Exit)</option>
+                  <option value="Entry Only">Entry Only</option>
+                  <option value="Exit Only">Exit Only</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-8">
+                <label for="dev-location" class="form-label small fw-semibold">Physical Location / Gate <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="dev-location" placeholder="e.g. Ground Floor Main Entrance" required />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-ip" class="form-label small fw-semibold">IP Address / Hostname</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="dev-ip" placeholder="192.168.1.101" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-status" class="form-label small fw-semibold">Operational Status</label>
+                <select class="form-select form-select-sm" id="dev-status">
+                  <option value="Online">Online / Live</option>
+                  <option value="Offline">Offline</option>
+                  <option value="Maintenance">Under Maintenance</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="dev-curfew-enabled" class="form-label small fw-semibold">Curfew Lockout Policy</label>
+                <select class="form-select form-select-sm" id="dev-curfew-enabled">
+                  <option value="true" selected>Enabled (Auto-lock at night)</option>
+                  <option value="false">Disabled (24/7 Access)</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="dev-curfew-start" class="form-label small fw-semibold">Curfew Start</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="dev-curfew-start" value="22:30" />
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="dev-curfew-end" class="form-label small fw-semibold">Curfew End</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="dev-curfew-end" value="06:00" />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="dev-override" class="form-label small fw-semibold">Emergency State</label>
+                <select class="form-select form-select-sm" id="dev-override">
+                  <option value="Normal">Normal Security Operations</option>
+                  <option value="Lockdown">Emergency Lockdown (All Passages Denied)</option>
+                  <option value="Fire Safety Free Exit">Fire Safety Free Exit (Egress Unlocked)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+              <i class="bi bi-save me-1"></i>Save Terminal Details
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Issue / Edit Access Credential Modal -->
+  <div class="modal fade" id="createAccessCredentialModal" tabindex="-1" aria-labelledby="credentialModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <form id="create-credential-form" autocomplete="off">
+          <div class="modal-header bg-success text-white">
+            <h6 class="modal-title fw-bold" id="credentialModalTitle">
+              <i class="bi bi-person-badge-fill me-2"></i>Issue Access Credential / RFID Keycard
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="cred-pg-id" class="form-label small fw-semibold">PG Property <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="cred-pg-id" required></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="cred-holder-name" class="form-label small fw-semibold">Holder Full Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="cred-holder-name" placeholder="e.g. Rahul Sharma" required />
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="cred-customer-id" class="form-label small fw-semibold">Assign to Resident (Optional)</label>
+                <select class="form-select form-select-sm" id="cred-customer-id"></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="cred-staff-id" class="form-label small fw-semibold">Assign to Staff (Optional)</label>
+                <select class="form-select form-select-sm" id="cred-staff-id"></select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-card-number" class="form-label small fw-semibold">Card / Token UID (Auto if empty)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="cred-card-number" placeholder="e.g. RFID-2610-88991" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-type" class="form-label small fw-semibold">Credential Technology</label>
+                <select class="form-select form-select-sm" id="cred-type">
+                  <option value="RFID Card">RFID 13.56MHz Smart Card</option>
+                  <option value="Biometric Fingerprint">Biometric Fingerprint Template</option>
+                  <option value="Face Template">Face Recognition Biometric</option>
+                  <option value="PIN Code">Numeric Access PIN</option>
+                  <option value="Mobile BLE Key">Mobile Bluetooth Key</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-status" class="form-label small fw-semibold">Credential Status</label>
+                <select class="form-select form-select-sm" id="cred-status">
+                  <option value="Active">Active</option>
+                  <option value="Suspended">Suspended</option>
+                  <option value="Lost / Blocked">Lost / Blocked</option>
+                  <option value="Expired">Expired</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-tier" class="form-label small fw-semibold">Access Tier</label>
+                <select class="form-select form-select-sm" id="cred-tier">
+                  <option value="Standard Resident">Standard Resident</option>
+                  <option value="VIP All-Access">VIP All-Access (24/7)</option>
+                  <option value="Staff Maintenance">Staff Maintenance</option>
+                  <option value="Restricted">Restricted Egress</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-curfew-exempt" class="form-label small fw-semibold">Curfew Exemption</label>
+                <select class="form-select form-select-sm" id="cred-curfew-exempt">
+                  <option value="false">Subject to Night Curfew</option>
+                  <option value="true">24/7 Curfew Exempt</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="cred-allowed-floors" class="form-label small fw-semibold">Permitted Floors</label>
+                <input type="text" class="form-control form-control-sm" id="cred-allowed-floors" value="All" placeholder="e.g. Ground, 2nd Floor" />
+              </div>
+              <div class="col-12">
+                <label for="cred-notes" class="form-label small fw-semibold">Issuance Remarks & Audit Notes</label>
+                <textarea class="form-control form-control-sm" id="cred-notes" rows="2" placeholder="e.g. Issued on check-in, deposit ₹200 collected..."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i>Issue Credential
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Emergency Lockdown & Fire Safety Override Modal -->
+  <div class="modal fade" id="emergencyOverrideModal" tabindex="-1" aria-labelledby="overrideModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="emergency-override-form" autocomplete="off">
+          <div class="modal-header bg-danger text-white">
+            <h6 class="modal-title fw-bold" id="overrideModalLabel">
+              <i class="bi bi-shield-slash-fill me-2"></i>Emergency Access Override Controller
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="alert alert-warning small d-flex align-items-center mb-3">
+              <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
+              <div>
+                <strong>Warning:</strong> Emergency overrides modify passage behavior immediately across selected turnstiles and gates.
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="override-mode" class="form-label small fw-semibold">Emergency Mode <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" id="override-mode" required>
+                <option value="Normal">Normal Security Operations (Default)</option>
+                <option value="Lockdown">Lockdown (All Entries & Exits Blocked)</option>
+                <option value="Fire Safety Free Exit">Fire Safety Free Exit (All Gates Unlocked for Egress)</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="override-devices" class="form-label small fw-semibold">Target Reader / Turnstile</label>
+              <select class="form-select form-select-sm" id="override-devices">
+                <option value="">All Terminals in Property</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="override-notes" class="form-label small fw-semibold">Reason / Audit Trail Log</label>
+              <textarea class="form-control form-control-sm" id="override-notes" rows="2" placeholder="e.g. Fire drill evacuation, active security incident..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">
+              <i class="bi bi-lightning-fill me-1"></i>Apply Emergency State
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -11184,6 +11744,7 @@
   <script src="js/inquiries.js"></script>
   <script src="js/agreements.js"></script>
   <script src="js/vendors.js"></script>
+  <script src="js/access_control.js"></script>
   
   <script>
     // Enforce authentication gate

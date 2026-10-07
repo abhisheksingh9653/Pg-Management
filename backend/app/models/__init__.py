@@ -19,6 +19,7 @@ from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument
 from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog
+from app.models.access_control import AccessDevice, AccessCredential, AccessLog
 
 __all__ = [
     "User",
@@ -53,5 +54,9 @@ __all__ = [
     "WorkOrder",
     "AMCContract",
     "AMCServiceLog",
+    "AccessDevice",
+    "AccessCredential",
+    "AccessLog",
 ]
+
 

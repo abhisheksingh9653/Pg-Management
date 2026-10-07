@@ -2,8 +2,9 @@ import hashlib
 from datetime import date, datetime, timezone
 from typing import List, Optional
 from urllib.parse import quote
+from pydantic import BaseModel
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -1686,6 +1687,79 @@ def upload_tenant_document_resident(
         created_at=new_doc.created_at,
         updated_at=new_doc.updated_at,
     )
+
+
+# ============================================================================
+# ACCESS CONTROL RESIDENT PORTAL ENDPOINTS
+# ============================================================================
+
+@router.get("/access-control/my-credentials")
+def get_my_access_credentials(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    from app.models.access_control import AccessCredential
+    from app.routers.access_control import _enrich_credential
+    creds = db.query(AccessCredential).options(joinedload(AccessCredential.pg)).filter(AccessCredential.customer_id == current_tenant.id).all()
+    return [_enrich_credential(c) for c in creds]
+
+
+@router.get("/access-control/my-logs")
+def get_my_access_logs(
+    limit: int = 20,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    from app.models.access_control import AccessLog
+    from app.routers.access_control import _enrich_log
+    logs = (
+        db.query(AccessLog)
+        .options(joinedload(AccessLog.pg), joinedload(AccessLog.device))
+        .filter(AccessLog.customer_id == current_tenant.id)
+        .order_by(AccessLog.event_time.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_enrich_log(l) for l in logs]
+
+
+class ReportLostCardRequest(BaseModel):
+    credential_id: int
+    notes: Optional[str] = None
+
+
+@router.post("/access-control/report-lost")
+def report_lost_credential(
+    payload: Optional[ReportLostCardRequest] = None,
+    credential_id: Optional[int] = Query(None),
+    notes: Optional[str] = Query(None),
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    target_id = (payload.credential_id if payload else None) or credential_id
+    report_notes = (payload.notes if payload else None) or notes
+    if not target_id:
+        raise HTTPException(status_code=400, detail="credential_id is required")
+
+    from app.models.access_control import AccessCredential
+    cred = db.query(AccessCredential).filter(
+        AccessCredential.id == target_id,
+        AccessCredential.customer_id == current_tenant.id,
+    ).first()
+    if not cred:
+        raise HTTPException(status_code=404, detail="Credential not found or not assigned to you")
+    cred.status = "Lost / Blocked"
+    if report_notes:
+        cred.notes = f"{cred.notes or ''}\nResident Report: {report_notes}".strip()
+    cred.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {
+        "status": "success",
+        "credential_id": cred.id,
+        "credential_status": cred.status,
+        "message": f"Credential '{cred.card_number}' has been blocked immediately to safeguard property security.",
+    }
+
 
 
 

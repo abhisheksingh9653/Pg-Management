@@ -79,6 +79,7 @@ def main():
         "js/inquiries.js",
         "js/agreements.js",
         "js/vendors.js",
+        "js/access_control.js",
     ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
@@ -2054,8 +2055,157 @@ def main():
     assert status == 200, f"Delete auto-posted expense failed: {del_exp}"
     print(f"  [PASS] Cleaned up Test Vendor #{vendor_id}, Work Order #{wo_id}, AMCs (#{amc_id}, #{renewed_amc_id}) and Auto-Expense #{exp_id} successfully")
 
+    # =========================================================================
+    # STEP 27: Biometric, RFID Keycard & Smart Turnstile Access Control Desk
+    # =========================================================================
     print("\n" + "=" * 70)
-    print("ALL 26 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print(">>> STEP 27: Biometric, RFID Keycard & Smart Turnstile Access Control Desk")
+    print("=" * 70)
+
+    # A. Access Control Desk Stats Check
+    status, ac_stats = request(f"{BACKEND_BASE}/access-control/stats?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Access control stats failed: {ac_stats}"
+    assert "total_devices" in ac_stats
+    assert "online_devices" in ac_stats
+    assert "active_credentials" in ac_stats
+    print(f"  [PASS] Access Control Stats: Terminals={ac_stats.get('total_devices')} ({ac_stats.get('online_devices')} online), Active Creds={ac_stats.get('active_credentials')}, Today Punches={ac_stats.get('today_punches')}")
+
+    # B. Register Smart Access Device (Turnstile)
+    ts_seed = int(datetime.now().timestamp())
+    device_code = f"DEV-E2E-TURN-{ts_seed}"
+    card_number = f"RFID-E2E-{ts_seed}"
+    device_payload = {
+        "pg_id": agr_pg_id,
+        "device_name": "Lobby Flap Turnstile A1",
+        "device_code": device_code,
+        "device_type": "Turnstile",
+        "location": "Main Reception Lobby",
+        "ip_address": "192.168.10.101",
+        "status": "Online",
+        "direction_mode": "Bi-directional",
+        "curfew_lockout_enabled": True,
+        "curfew_start_time": "22:30",
+        "curfew_end_time": "06:00",
+        "emergency_override": "Normal"
+    }
+    status, new_dev = request(f"{BACKEND_BASE}/access-control/devices", method="POST", data=device_payload, headers=auth_headers)
+    assert status in (200, 201), f"Create access device failed: {new_dev}"
+    ac_dev_id = new_dev.get("id")
+    ac_dev_code = new_dev.get("device_code")
+    print(f"  [PASS] Registered Smart Terminal #{ac_dev_id} ('{new_dev.get('device_name')}', Code='{ac_dev_code}', Type='{new_dev.get('device_type')}')")
+
+    # C. Issue RFID Keycard Credential for Resident
+    cred_payload = {
+        "pg_id": agr_pg_id,
+        "customer_id": agr_cust_id,
+        "holder_name": t_profile.get("name", "Aarav Sharma"),
+        "credential_type": "RFID Card",
+        "card_number": card_number,
+        "status": "Active",
+        "access_tier": "Standard Resident",
+        "curfew_exempt": False,
+        "allowed_floors": "Ground, 3rd Floor",
+        "notes": "Issued during automated E2E verification test suite."
+    }
+    status, new_cred = request(f"{BACKEND_BASE}/access-control/credentials", method="POST", data=cred_payload, headers=auth_headers)
+    assert status in (200, 201), f"Create credential failed: {new_cred}"
+    ac_cred_id = new_cred.get("id")
+    ac_card_uid = new_cred.get("card_number")
+    print(f"  [PASS] Issued RFID Smart Card #{ac_cred_id} (UID='{ac_card_uid}', Holder='{new_cred.get('holder_name')}', Tier='{new_cred.get('access_tier')}')")
+
+    # D. Hardware Telemetry Webhook: Simulate Real Authorized Tap -> Granted
+    punch_payload = {
+        "device_code": ac_dev_code,
+        "raw_card_uid": ac_card_uid,
+        "direction": "Entry"
+    }
+    status, punch_resp = request(f"{BACKEND_BASE}/access-control/telemetry/punch", method="POST", data=punch_payload)
+    assert status == 200, f"Punch telemetry failed: {punch_resp}"
+    assert punch_resp.get("access_result") == "Granted"
+    assert punch_resp.get("relay_trigger") is True
+    assert punch_resp.get("unlock_duration_seconds") == 5
+    print(f"  [PASS] Hardware Webhook Simulation: Pass Authorized -> Result='{punch_resp.get('access_result')}', Relay={punch_resp.get('relay_trigger')} ({punch_resp.get('unlock_duration_seconds')}s), Msg='{punch_resp.get('message')}'")
+
+    # E. Hardware Telemetry Webhook: Unrecognized / Rogue Card Tap -> Denied
+    bad_punch = {
+        "device_code": ac_dev_code,
+        "raw_card_uid": "ROGUE-CARD-9999",
+        "direction": "Entry"
+    }
+    status, rogue_resp = request(f"{BACKEND_BASE}/access-control/telemetry/punch", method="POST", data=bad_punch)
+    assert status == 200
+    assert rogue_resp.get("access_result") == "Denied - Unrecognized Credential"
+    assert rogue_resp.get("relay_trigger") is False
+    assert rogue_resp.get("buzz_alarm") is True
+    print(f"  [PASS] Security Alarm Trigger: Rogue Card Denied -> Result='{rogue_resp.get('access_result')}', Alarm={rogue_resp.get('buzz_alarm')}")
+
+    # F. Emergency Override: Trigger Property Lockdown
+    override_payload = {
+        "override_mode": "Lockdown",
+        "device_ids": [ac_dev_id],
+        "notes": "Emergency drill simulation"
+    }
+    status, lock_resp = request(f"{BACKEND_BASE}/access-control/emergency-override", method="POST", data=override_payload, headers=auth_headers)
+    assert status == 200
+    assert lock_resp.get("override_mode") == "Lockdown"
+    print(f"  [PASS] Emergency Override: Device #{ac_dev_id} placed under '{lock_resp.get('override_mode')}' mode")
+
+    # Verify punch during Lockdown is Denied
+    status, lock_punch = request(f"{BACKEND_BASE}/access-control/telemetry/punch", method="POST", data=punch_payload)
+    assert status == 200
+    assert "Lockdown" in lock_punch.get("access_result")
+    assert lock_punch.get("relay_trigger") is False
+    print(f"  [PASS] Lockdown Enforcement Verified: Entry Attempt Denied -> Result='{lock_punch.get('access_result')}'")
+
+    # Reset Emergency Mode back to Normal
+    reset_override = {
+        "override_mode": "Normal",
+        "device_ids": [ac_dev_id],
+        "notes": "Resuming standard operation"
+    }
+    status, _ = request(f"{BACKEND_BASE}/access-control/emergency-override", method="POST", data=reset_override, headers=auth_headers)
+    assert status == 200
+    print(f"  [PASS] Emergency Override Reset: Device #{ac_dev_id} restored to 'Normal' mode")
+
+    # G. Resident Portal Access Control: View Credentials & Report Lost
+    status, my_creds = request(f"{BACKEND_BASE}/tenant/access-control/my-credentials", headers=tenant_headers)
+    assert status == 200
+    assert isinstance(my_creds, list)
+    assert any(c.get("card_number") == ac_card_uid for c in my_creds)
+    print(f"  [PASS] Resident Portal: Aarav Sharma fetched {len(my_creds)} assigned credential(s) including UID '{ac_card_uid}'")
+
+    # Resident reports card lost
+    report_payload = {
+        "credential_id": ac_cred_id,
+        "notes": "Misplaced card while commuting"
+    }
+    status, lost_resp = request(f"{BACKEND_BASE}/tenant/access-control/report-lost", method="POST", data=report_payload, headers=tenant_headers)
+    assert status == 200
+    assert lost_resp.get("credential_status") == "Lost / Blocked"
+    print(f"  [PASS] Resident Portal 1-Click Card Block: Card #{ac_cred_id} instantly blocked -> Status='{lost_resp.get('credential_status')}'")
+
+    # Punch with blocked card is Denied
+    status, blocked_punch = request(f"{BACKEND_BASE}/access-control/telemetry/punch", method="POST", data=punch_payload)
+    assert status == 200
+    assert "Blocked" in blocked_punch.get("access_result")
+    assert blocked_punch.get("relay_trigger") is False
+    print(f"  [PASS] Hardware Gate Verified Blocked Card: Access Denied -> Result='{blocked_punch.get('access_result')}'")
+
+    # H. Export Access Control CSV Audit Telemetry
+    status, csv_logs = request(f"{BACKEND_BASE}/access-control/export?export_type=logs&pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200
+    assert "ID,PG Name,Timestamp" in str(csv_logs)
+    print(f"  [PASS] Exported Access Telemetry Logs CSV ({len(str(csv_logs))} bytes)")
+
+    # I. Cleanup Test Credential and Device
+    status, del_cred = request(f"{BACKEND_BASE}/access-control/credentials/{ac_cred_id}", method="DELETE", headers=auth_headers)
+    assert status == 200
+    status, del_dev = request(f"{BACKEND_BASE}/access-control/devices/{ac_dev_id}", method="DELETE", headers=auth_headers)
+    assert status == 200
+    print(f"  [PASS] Cleaned up Test Access Credential #{ac_cred_id} and Device #{ac_dev_id} successfully")
+
+    print("\n" + "=" * 70)
+    print("ALL 27 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

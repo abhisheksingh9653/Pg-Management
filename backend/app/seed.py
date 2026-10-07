@@ -21,6 +21,7 @@ from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
 from app.models.agreement import RentalAgreement, TenantDocument, compute_digital_seal
 from app.models.vendor import Vendor, WorkOrder, AMCContract, AMCServiceLog, generate_work_order_number, generate_amc_number
+from app.models.access_control import AccessDevice, AccessCredential, AccessLog
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -1460,7 +1461,207 @@ def seed_vendor_records(db: Session, admin_user: User, pg: PG):
         )
 
         db.add_all([log1, log2])
+
+def seed_access_control_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed smart turnstiles, biometric readers, RFID credentials, and access logs."""
+    existing_dev = db.query(AccessDevice).filter(AccessDevice.pg_id == pg.id).count()
+    if existing_dev == 0:
+        print(f"[SEED] Creating turnstiles, RFID credentials, and telemetry logs for {pg.name}...")
+        now = datetime.now(timezone.utc)
+        today = date.today()
+
+        d1 = AccessDevice(
+            pg_id=pg.id,
+            device_name="Main Gate Smart Turnstile (Lane 1)",
+            device_code="TRN-GATE-01",
+            device_type="Turnstile",
+            location="Ground Floor Main Gate",
+            ip_address="192.168.1.101",
+            status="Online",
+            direction_mode="Bi-directional",
+            curfew_lockout_enabled=True,
+            curfew_start_time="22:30",
+            curfew_end_time="06:00",
+            emergency_override="Normal",
+            created_at=now - timedelta(days=120),
+        )
+        d2 = AccessDevice(
+            pg_id=pg.id,
+            device_name="Block A Lift Lobby RFID Door",
+            device_code="LCK-LOBBY-01",
+            device_type="RFID Door Lock",
+            location="Block A 1st Floor Elevator Lobby",
+            ip_address="192.168.1.102",
+            status="Online",
+            direction_mode="Bi-directional",
+            curfew_lockout_enabled=False,
+            emergency_override="Normal",
+            created_at=now - timedelta(days=120),
+        )
+        d3 = AccessDevice(
+            pg_id=pg.id,
+            device_name="Dining Hall Biometric Turnstile",
+            device_code="TRN-MESS-01",
+            device_type="Biometric Fingerprint",
+            location="Ground Floor Mess & Dining",
+            ip_address="192.168.1.103",
+            status="Online",
+            direction_mode="Bi-directional",
+            curfew_lockout_enabled=False,
+            emergency_override="Normal",
+            created_at=now - timedelta(days=100),
+        )
+        d4 = AccessDevice(
+            pg_id=pg.id,
+            device_name="Rooftop Terrace Emergency Fire Door",
+            device_code="LCK-TERRACE-01",
+            device_type="RFID Door Lock",
+            location="4th Floor Rooftop Access",
+            ip_address="192.168.1.104",
+            status="Online",
+            direction_mode="Exit Only",
+            curfew_lockout_enabled=False,
+            emergency_override="Normal",
+            created_at=now - timedelta(days=80),
+        )
+
+        db.add_all([d1, d2, d3, d4])
+        db.flush()
+
+        # Seed Credentials
+        creds = []
+        if len(customers) >= 3:
+            c1, c2, c3 = customers[0], customers[1], customers[2]
+            cred1 = AccessCredential(
+                pg_id=pg.id,
+                customer_id=c1.id,
+                holder_name=c1.name,
+                credential_type="RFID Card",
+                card_number="RFID-2610-8801",
+                status="Active",
+                access_tier="Standard Resident",
+                curfew_exempt=False,
+                allowed_floors="All",
+                issued_at=now - timedelta(days=90),
+                notes="Primary encrypted smartcard given upon check-in.",
+                created_at=now - timedelta(days=90),
+            )
+            cred2 = AccessCredential(
+                pg_id=pg.id,
+                customer_id=c2.id,
+                holder_name=c2.name,
+                credential_type="Biometric Fingerprint",
+                card_number="BIO-2610-9902",
+                status="Active",
+                access_tier="Standard Resident",
+                curfew_exempt=False,
+                allowed_floors="Ground, 1, 2",
+                issued_at=now - timedelta(days=80),
+                notes="Biometric thumb template enrolled.",
+                created_at=now - timedelta(days=80),
+            )
+            cred3 = AccessCredential(
+                pg_id=pg.id,
+                customer_id=c3.id,
+                holder_name=c3.name,
+                credential_type="Face Template",
+                card_number="FACE-2610-7703",
+                status="Active",
+                access_tier="VIP All-Access",
+                curfew_exempt=True,
+                allowed_floors="All",
+                issued_at=now - timedelta(days=70),
+                notes="Shift doctor / healthcare professional with curfew exemption.",
+                created_at=now - timedelta(days=70),
+            )
+            creds.extend([cred1, cred2, cred3])
+
+        # Staff master key
+        staff_cred = AccessCredential(
+            pg_id=pg.id,
+            holder_name="Ramesh Caretaker (Staff Master)",
+            credential_type="RFID Card",
+            card_number="RFID-STAFF-001",
+            status="Active",
+            access_tier="Staff Maintenance",
+            curfew_exempt=True,
+            allowed_floors="All",
+            issued_at=now - timedelta(days=120),
+            notes="Property supervisor master maintenance pass.",
+            created_at=now - timedelta(days=120),
+        )
+        creds.append(staff_cred)
+
+        db.add_all(creds)
+        db.flush()
+
+        # Seed Access Logs
+        logs = [
+            AccessLog(
+                pg_id=pg.id,
+                device_id=d1.id,
+                credential_id=creds[0].id if creds else None,
+                customer_id=creds[0].customer_id if creds else None,
+                raw_card_uid="RFID-2610-8801",
+                holder_name="Aarav Sharma",
+                direction="Entry",
+                access_result="Granted",
+                reason="Credential valid & permissions verified.",
+                body_temperature=36.5,
+                event_time=now - timedelta(hours=3, minutes=15),
+            ),
+            AccessLog(
+                pg_id=pg.id,
+                device_id=d1.id,
+                credential_id=creds[1].id if len(creds) > 1 else None,
+                customer_id=creds[1].customer_id if len(creds) > 1 else None,
+                raw_card_uid="BIO-2610-9902",
+                holder_name="Priya Patel",
+                direction="Entry",
+                access_result="Granted",
+                reason="Credential valid & permissions verified.",
+                body_temperature=36.4,
+                event_time=now - timedelta(hours=2, minutes=40),
+            ),
+            AccessLog(
+                pg_id=pg.id,
+                device_id=d1.id,
+                credential_id=creds[2].id if len(creds) > 2 else None,
+                customer_id=creds[2].customer_id if len(creds) > 2 else None,
+                raw_card_uid="FACE-2610-7703",
+                holder_name="Sneha Reddy",
+                direction="Entry",
+                access_result="Granted",
+                reason="VIP All-Access curfew exempt verified.",
+                body_temperature=36.6,
+                event_time=now - timedelta(hours=14, minutes=15),
+            ),
+            AccessLog(
+                pg_id=pg.id,
+                device_id=d1.id,
+                raw_card_uid="RFID-UNKNOWN-99",
+                holder_name="Unregistered User",
+                direction="Entry",
+                access_result="Denied - Unrecognized Credential",
+                reason="Card UID not found in authorization directory.",
+                event_time=now - timedelta(hours=5, minutes=10),
+            ),
+            AccessLog(
+                pg_id=pg.id,
+                device_id=d1.id,
+                credential_id=creds[0].id if creds else None,
+                customer_id=creds[0].customer_id if creds else None,
+                raw_card_uid="RFID-2610-8801",
+                holder_name="Aarav Sharma",
+                direction="Entry",
+                access_result="Denied - Curfew Lockout",
+                reason="Curfew window active (22:30 - 06:00). Late entry blocked.",
+                event_time=now - timedelta(days=1, hours=3),
+            ),
+        ]
+        db.add_all(logs)
         db.commit()
+
 
 
 def seed_sample_data(db: Session, admin_user: User):
@@ -1486,6 +1687,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_inquiry_records(db, admin_user, pg1, customers)
             seed_agreement_records(db, admin_user, pg1, customers)
             seed_vendor_records(db, admin_user, pg1)
+            seed_access_control_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -2102,7 +2304,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Vendors, Work Orders & AMC Contracts
         seed_vendor_records(db, admin_user, pg1)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, agreements, and vendors seeded successfully!")
+        # Seed realistic Smart Turnstiles & Access Control
+        seed_access_control_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, agreements, vendors, and access control seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):
