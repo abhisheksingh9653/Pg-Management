@@ -47,6 +47,10 @@ const TenantPortal = {
     if (visitorModalEl && window.bootstrap) {
       this.modals.visitor = new bootstrap.Modal(visitorModalEl);
     }
+    const reportAssetModalEl = document.getElementById("reportAssetDefectModal");
+    if (reportAssetModalEl && window.bootstrap) {
+      this.modals.reportAsset = new bootstrap.Modal(reportAssetModalEl);
+    }
 
     this.bindEvents();
     this.checkSession();
@@ -167,6 +171,20 @@ const TenantPortal = {
     const rateCleaningForm = document.getElementById("rateCleaningForm");
     if (rateCleaningForm) {
       rateCleaningForm.addEventListener("submit", (e) => this.handleRateCleaning(e));
+    }
+
+    // Room Appliances & Assets tab activation refresh
+    const assetsTabBtn = document.getElementById("nav-tenant-assets-tab");
+    if (assetsTabBtn) {
+      assetsTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantAssets();
+      });
+    }
+
+    // Report Asset Defect Form Submit
+    const reportAssetForm = document.getElementById("tenantReportAssetDefectForm");
+    if (reportAssetForm) {
+      reportAssetForm.addEventListener("submit", (e) => this.handleReportAssetDefect(e));
     }
   },
 
@@ -1966,6 +1984,160 @@ const TenantPortal = {
       this.loadTenantHousekeeping();
     } catch (err) {
       this.showToast(err.message || "Failed to cancel request", "danger");
+    }
+  },
+
+  async loadTenantAssets() {
+    const roomBody = document.getElementById("tenantRoomAssetsBody");
+    const commonBody = document.getElementById("tenantCommonAssetsBody");
+    const roomCount = document.getElementById("tenantRoomAssetsCount");
+    const commonCount = document.getElementById("tenantCommonAssetsCount");
+
+    if (roomBody) {
+      roomBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading room assets...</td></tr>`;
+    }
+    if (commonBody) {
+      commonBody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading common amenities...</td></tr>`;
+    }
+
+    try {
+      const data = await this.apiRequest("/tenant/assets");
+      let roomAssets = [];
+      let commonAssets = [];
+      let roomNum = "";
+
+      if (Array.isArray(data)) {
+        roomAssets = data.filter(a => a.room_number);
+        commonAssets = data.filter(a => !a.room_number);
+        roomNum = (roomAssets.length > 0 && roomAssets[0].room_number) ? roomAssets[0].room_number : "";
+      } else if (data && typeof data === "object") {
+        roomAssets = data.room_assets || [];
+        commonAssets = data.common_assets || [];
+        roomNum = data.room_number || "";
+      }
+
+      if (roomCount) roomCount.textContent = `${roomAssets.length} Items`;
+      if (commonCount) commonCount.textContent = `${commonAssets.length} Items`;
+
+      // Render Room Assets
+      if (roomBody) {
+        if (roomAssets.length === 0) {
+          roomBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">No appliances or furniture assigned to Room ${this.escapeHtml(roomNum)}.</td></tr>`;
+        } else {
+          roomBody.innerHTML = roomAssets.map(a => {
+            let statusBadge = "bg-success";
+            if (a.status === "Under Maintenance") statusBadge = "bg-warning text-dark";
+            else if (a.status === "Damaged") statusBadge = "bg-danger";
+
+            let condBadge = "bg-secondary-subtle text-dark border";
+            if (a.condition === "Needs Repair") condBadge = "bg-warning-subtle text-warning-emphasis border";
+            else if (a.condition === "Broken") condBadge = "bg-danger-subtle text-danger border";
+
+            return `
+              <tr>
+                <td class="ps-3">
+                  <div class="fw-bold text-dark">${this.escapeHtml(a.name)}</div>
+                  <div class="small font-monospace text-primary fw-semibold">${this.escapeHtml(a.asset_tag)}</div>
+                  ${a.brand ? `<div class="text-muted" style="font-size: 0.72rem;">${this.escapeHtml(a.brand)} ${a.model_number ? `(${this.escapeHtml(a.model_number)})` : ""}</div>` : ""}
+                </td>
+                <td class="small text-muted">${this.escapeHtml(a.category)}</td>
+                <td><span class="badge ${condBadge}">${this.escapeHtml(a.condition)}</span></td>
+                <td><span class="badge ${statusBadge}">${this.escapeHtml(a.status)}</span></td>
+                <td class="text-end pe-3">
+                  <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" onclick="TenantPortal.openReportAssetModal(${a.id}, '${this.escapeHtml(a.name)}', '${this.escapeHtml(a.asset_tag)}', 'Room ${this.escapeHtml(roomNum || a.room_number || "")}')">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Report Issue
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+
+      // Render Common Assets
+      if (commonBody) {
+        if (commonAssets.length === 0) {
+          commonBody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-muted">No common area amenities listed.</td></tr>`;
+        } else {
+          commonBody.innerHTML = commonAssets.map(a => {
+            let statusBadge = "bg-success";
+            if (a.status === "Under Maintenance") statusBadge = "bg-warning text-dark";
+            else if (a.status === "Damaged") statusBadge = "bg-danger";
+
+            return `
+              <tr>
+                <td class="ps-3">
+                  <div class="fw-bold text-dark">${this.escapeHtml(a.name)}</div>
+                  <div class="small font-monospace text-primary">${this.escapeHtml(a.asset_tag)}</div>
+                </td>
+                <td><span class="badge bg-secondary-subtle text-dark">${this.escapeHtml(a.condition)}</span></td>
+                <td><span class="badge ${statusBadge}">${this.escapeHtml(a.status)}</span></td>
+                <td class="text-end pe-3">
+                  <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" onclick="TenantPortal.openReportAssetModal(${a.id}, '${this.escapeHtml(a.name)}', '${this.escapeHtml(a.asset_tag)}', '${this.escapeHtml(a.location_type || "Common Area")}')">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Report Issue
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load tenant assets:", err);
+      if (roomBody) roomBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger">${this.escapeHtml(err.message)}</td></tr>`;
+      if (commonBody) commonBody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-danger">${this.escapeHtml(err.message)}</td></tr>`;
+    }
+  },
+
+  openReportAssetModal(assetId, assetName, assetTag, location) {
+    document.getElementById("report-asset-id").value = assetId;
+    document.getElementById("report-asset-name").textContent = assetName;
+    document.getElementById("report-asset-tag").textContent = assetTag;
+    document.getElementById("report-asset-location").textContent = location;
+    document.getElementById("report-defect-desc").value = "";
+    document.getElementById("report-urgency-select").value = "High";
+
+    if (this.modals.reportAsset) {
+      this.modals.reportAsset.show();
+    } else {
+      const modalEl = document.getElementById("reportAssetDefectModal");
+      if (modalEl && window.bootstrap) {
+        new bootstrap.Modal(modalEl).show();
+      }
+    }
+  },
+
+  async handleReportAssetDefect(e) {
+    e.preventDefault();
+    const assetId = document.getElementById("report-asset-id").value;
+    const desc = document.getElementById("report-defect-desc").value.trim();
+    const urgency = document.getElementById("report-urgency-select").value;
+
+    if (!desc) {
+      this.showToast("Please provide defect details", "warning");
+      return;
+    }
+
+    try {
+      const res = await this.apiRequest("/tenant/assets/report", {
+        method: "POST",
+        body: {
+          asset_id: parseInt(assetId, 10),
+          defect_description: desc,
+          urgency: urgency
+        }
+      });
+
+      this.showToast(res.message || "Defect reported and ticket created successfully", "success");
+      
+      const modalEl = document.getElementById("reportAssetDefectModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+
+      this.loadTenantAssets();
+      this.loadComplaints();
+    } catch (err) {
+      this.showToast(err.message || "Failed to submit defect report", "danger");
     }
   },
 

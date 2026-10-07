@@ -14,6 +14,7 @@ from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
+from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -521,6 +522,159 @@ def seed_staff_records(db: Session, admin_user: User, pg: PG, customers: list):
         db.commit()
 
 
+def seed_asset_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed realistic physical assets, appliances, maintenance logs, and physical audits."""
+    existing_assets = db.query(PGAsset).filter(PGAsset.pg_id == pg.id).count()
+    if existing_assets == 0:
+        print(f"[SEED] Creating sample physical room assets and inventory for {pg.name}...")
+        today = date.today()
+
+        # 1. Room 101 - AC
+        a1 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-AC-101",
+            name="Voltas 1.5 Ton Split Inverter AC",
+            category="Electronics & Appliances",
+            location_type="Room",
+            room_number="101",
+            brand="Voltas",
+            model_number="185V Vectra",
+            serial_number="VOLT-AC-88912",
+            purchase_date=today - timedelta(days=200),
+            purchase_cost=34500.0,
+            warranty_expiry=today + timedelta(days=530),
+            status="Operational",
+            condition="Good",
+            last_inspected_at=today - timedelta(days=15),
+            notes="Mounted on west wall. Includes remote control.",
+        )
+        # 2. Room 101 - Geyser (Expiring warranty in 5 days)
+        a2 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-GY-101",
+            name="Havells 15L Storage Water Geyser",
+            category="Electronics & Appliances",
+            location_type="Room",
+            room_number="101",
+            brand="Havells",
+            model_number="Monza EC 15L",
+            serial_number="HAV-GEY-44211",
+            purchase_date=today - timedelta(days=360),
+            purchase_cost=7200.0,
+            warranty_expiry=today + timedelta(days=5),
+            status="Operational",
+            condition="Good",
+            last_inspected_at=today - timedelta(days=20),
+            notes="Attached bathroom geyser. Heating element checked.",
+        )
+        # 3. Room 101 - Study Furniture Set
+        a3 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-FR-101-1",
+            name="Wakefit Study Desk & Ergonomic Chair Set",
+            category="Furniture & Fixtures",
+            location_type="Room",
+            room_number="101",
+            brand="Wakefit",
+            model_number="Sage Study Unit",
+            serial_number="WK-DESK-101-A",
+            purchase_date=today - timedelta(days=300),
+            purchase_cost=6800.0,
+            warranty_expiry=today + timedelta(days=65),
+            status="Operational",
+            condition="Good",
+            last_inspected_at=today - timedelta(days=15),
+            notes="Solid wood table with drawer lock.",
+        )
+        # 4. Room 204 - Daikin AC (Under maintenance / needs repair)
+        a4 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-AC-204",
+            name="Daikin 1 Ton 3-Star Split AC",
+            category="Electronics & Appliances",
+            location_type="Room",
+            room_number="204",
+            brand="Daikin",
+            model_number="FTL35U",
+            serial_number="DAIK-AC-90811",
+            purchase_date=today - timedelta(days=400),
+            purchase_cost=31000.0,
+            warranty_expiry=today - timedelta(days=35),
+            status="Under Maintenance",
+            condition="Needs Repair",
+            last_inspected_at=today - timedelta(days=3),
+            notes="Cooling coil requires descaling and chemical wash.",
+        )
+        # 5. Common Area - Front Load Washing Machine
+        a5 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-WM-LOBBY",
+            name="Bosch 7.5kg Front Load Commercial Washing Machine",
+            category="Electronics & Appliances",
+            location_type="Common Area",
+            room_number=None,
+            brand="Bosch",
+            model_number="WAJ2426AIN",
+            serial_number="BOSCH-WM-7721",
+            purchase_date=today - timedelta(days=150),
+            purchase_cost=36000.0,
+            warranty_expiry=today + timedelta(days=580),
+            status="Operational",
+            condition="Good",
+            last_inspected_at=today - timedelta(days=10),
+            notes="Located in 1st floor laundry utility zone.",
+        )
+        # 6. Kitchen - Commercial RO Purifier
+        a6 = PGAsset(
+            pg_id=pg.id,
+            asset_tag="AST-RO-KITCHEN",
+            name="Aquaguard Commercial 50 LPH RO Water Purifier",
+            category="Kitchen & Dining",
+            location_type="Kitchen",
+            room_number=None,
+            brand="Eureka Forbes",
+            model_number="Dr. Aquaguard Mega",
+            serial_number="EF-RO-11200",
+            purchase_date=today - timedelta(days=220),
+            purchase_cost=24500.0,
+            warranty_expiry=today + timedelta(days=145),
+            status="Operational",
+            condition="Good",
+            last_inspected_at=today - timedelta(days=5),
+            notes="Connected to main municipal water feed. 50L/hr capacity.",
+        )
+        db.add_all([a1, a2, a3, a4, a5, a6])
+        db.flush()
+
+        # Maintenance record on RO purifier
+        m1 = AssetMaintenanceLog(
+            asset_id=a6.id,
+            pg_id=pg.id,
+            service_type="Routine Servicing",
+            service_date=today - timedelta(days=35),
+            cost=850.0,
+            technician_name="Ramesh (Eureka Forbes Service)",
+            technician_phone="9876599112",
+            work_summary="Replaced sediment filter, carbon block cartridge, and tested TDS at 68 ppm.",
+            next_service_due=today + timedelta(days=145),
+        )
+        db.add(m1)
+
+        # Audit record on Daikin AC in 204
+        au1 = AssetAuditItem(
+            asset_id=a4.id,
+            pg_id=pg.id,
+            audit_date=today - timedelta(days=3),
+            audited_by="Caretaker Shankar",
+            condition_found="Needs Servicing",
+            action_required="Schedule Maintenance",
+            estimated_penalty=0.0,
+            notes="Airflow weak and room cooling slow. Service booked with Daikin care.",
+        )
+        db.add(au1)
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -537,6 +691,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_visitor_records(db, admin_user, pg1, customers)
             seed_utility_records(db, admin_user, pg1, customers)
             seed_staff_records(db, admin_user, pg1, customers)
+            seed_asset_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1132,7 +1287,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Staff, Housekeeping & Service Roster
         seed_staff_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, and staff seeded successfully!")
+        # Seed realistic Physical Assets & Inventory
+        seed_asset_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, and assets seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

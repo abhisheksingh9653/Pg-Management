@@ -1078,8 +1078,129 @@ def main():
     assert status == 200, f"Delete staff member failed: {del_staff}"
     print(f"  [PASS] Cleaned up Test Housekeeping Task #{task_id} and Staff Member #{staff_id} successfully")
 
+    # 20. Asset & Inventory Management Desk, Appliance Audits, Maintenance & Warranty Tracking
+    print("\n[STEP 20] Verifying Asset & Inventory Management Desk & Room Appliance Audits...")
+
+    status, aarav_profile = request(f"{BACKEND_BASE}/tenant/me", headers=aarav_headers)
+    assert status == 200, f"Aarav profile failed: {aarav_profile}"
+    aarav_pg_id = aarav_profile.get("pg_id")
+    aarav_room = aarav_profile.get("room_no") or "101"
+
+    # A. Fetch Asset Dashboard Stats
+    status, asset_stats = request(f"{BACKEND_BASE}/assets/stats?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Asset stats failed: {asset_stats}"
+    assert "total_assets" in asset_stats
+    assert "operational_assets" in asset_stats
+    assert "total_asset_value" in asset_stats
+    assert "warranty_expiring_soon" in asset_stats
+    print(f"  [PASS] Asset Desk Stats -> Total: {asset_stats.get('total_assets')}, Operational: {asset_stats.get('operational_assets')}, Total Value: Rs.{asset_stats.get('total_asset_value', 0):,.2f}, Warranty Expiring Soon: {asset_stats.get('warranty_expiring_soon')}")
+
+    # Pre-clean any leftover test asset from an interrupted prior run
+    status, pre_existing = request(f"{BACKEND_BASE}/assets?search=AST-E2E-AC101", headers=auth_headers)
+    if status == 200 and isinstance(pre_existing, list):
+        for old in pre_existing:
+            if "AST-E2E-AC101" in old.get("asset_tag", ""):
+                request(f"{BACKEND_BASE}/assets/{old['id']}", method="DELETE", headers=auth_headers)
+
+    # B. Admin registers a new tagged asset (Inverter Split AC in Room 101)
+    new_asset_payload = {
+        "pg_id": aarav_pg_id,
+        "asset_tag": "AST-E2E-AC101",
+        "name": "1.5 Ton 5-Star Split AC",
+        "category": "Electrical Appliances",
+        "location_type": "Room",
+        "room_number": aarav_room,
+        "brand": "Daikin",
+        "model_number": "FTKG50TV",
+        "serial_number": "DAIKIN-2026-9901",
+        "purchase_date": str(date.today()),
+        "purchase_cost": 36500.0,
+        "warranty_expiry": str(date(date.today().year + 1, date.today().month, date.today().day)),
+        "condition": "Brand New",
+        "status": "Operational",
+        "notes": f"Installed in Room {aarav_room} master bedroom",
+    }
+    status, created_asset = request(f"{BACKEND_BASE}/assets", method="POST", data=new_asset_payload, headers=auth_headers)
+    assert status == 201, f"Create asset failed: {created_asset}"
+    asset_id = created_asset.get("id")
+    assert created_asset.get("asset_tag") == "AST-E2E-AC101"
+    assert created_asset.get("is_warranty_valid") is True
+    print(f"  [PASS] Registered Tagged Asset #{asset_id}: '{created_asset.get('name')}' ({created_asset.get('asset_tag')}) in Room {aarav_room} - Cost: Rs.{created_asset.get('purchase_cost'):,.2f}")
+
+    # C. Admin conducts a physical condition audit on the asset
+    audit_payload = {
+        "condition_found": "Good",
+        "action_required": "Filter cleaned during inspection",
+        "estimated_penalty": 0.0,
+        "notes": "Verified compressor operation and remote sensor responsiveness",
+    }
+    status, audit_res = request(f"{BACKEND_BASE}/assets/{asset_id}/audit", method="POST", data=audit_payload, headers=auth_headers)
+    assert status == 201, f"Record asset audit failed: {audit_res}"
+    assert audit_res.get("condition_found") == "Good"
+    assert audit_res.get("audited_by") == "admin"
+    print(f"  [PASS] Recorded Physical Condition Audit #{audit_res.get('id')}: Condition='{audit_res.get('condition_found')}' by Inspector '{audit_res.get('audited_by')}'")
+
+    # D. Admin logs maintenance & service with automated expense ledger synchronization
+    maint_payload = {
+        "service_type": "Preventive Maintenance",
+        "service_date": str(date.today()),
+        "cost": 1200.0,
+        "technician_name": "Suresh Climate Care",
+        "technician_phone": "9876543322",
+        "work_summary": "Chemical foam wash of indoor cooling coil and refrigerant pressure check",
+        "next_service_due": str(date(date.today().year, (date.today().month % 12) + 1, date.today().day)),
+        "sync_to_expenses": True,
+    }
+    status, maint_res = request(f"{BACKEND_BASE}/assets/{asset_id}/maintenance?sync_to_expenses=true", method="POST", data=maint_payload, headers=auth_headers)
+    assert status == 201, f"Log asset maintenance failed: {maint_res}"
+    assert maint_res.get("cost") == 1200.0
+    synced_exp_id = maint_res.get("synced_expense_id")
+    assert synced_exp_id is not None
+    print(f"  [PASS] Logged Service & Maintenance #{maint_res.get('id')}: Rs.{maint_res.get('cost'):,.2f} (Auto-Synced to Ledger Expense ID #{synced_exp_id})")
+
+    # E. Resident Portal: Aarav inspects room appliances and common amenities
+    status, tenant_asset_data = request(f"{BACKEND_BASE}/tenant/assets", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch assets failed: {tenant_asset_data}"
+    assert isinstance(tenant_asset_data, list), f"Expected list, got: {type(tenant_asset_data)}"
+    assert any(a.get("id") == asset_id for a in tenant_asset_data)
+    print(f"  [PASS] Resident Verified Room Inventory: Found {len(tenant_asset_data)} appliances (including Daikin AC #{asset_id})")
+
+    # F. Resident Aarav reports a defect with the asset
+    defect_payload = {
+        "asset_id": asset_id,
+        "defect_description": "Water droplets condensing and dripping from indoor grill",
+        "urgency": "High",
+    }
+    status, defect_report = request(f"{BACKEND_BASE}/tenant/assets/report", method="POST", data=defect_payload, headers=aarav_headers)
+    assert status in (200, 201), f"Report asset defect failed: {defect_report}"
+    complaint_id = defect_report.get("complaint_id")
+    assert complaint_id is not None
+    print(f"  [PASS] Resident Reported Appliance Defect: Created Maintenance Ticket / Complaint #{complaint_id} and flagged asset status")
+
+    # G. Admin verifies asset status was updated to 'Under Maintenance'
+    status, updated_asset = request(f"{BACKEND_BASE}/assets/{asset_id}", headers=auth_headers)
+    assert status == 200, f"Fetch asset failed: {updated_asset}"
+    assert updated_asset.get("status") == "Under Maintenance"
+    print(f"  [PASS] Asset Status Successfully Updated to '{updated_asset.get('status')}' after resident defect report")
+
+    # H. Admin inspects room inventory endpoint for Room 101
+    status, room_inv = request(f"{BACKEND_BASE}/assets/room-inventory?room_number={aarav_room}&pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Room inventory failed: {room_inv}"
+    assert any(a.get("id") == asset_id for a in room_inv)
+    print(f"  [PASS] Room Inventory Query for Room {aarav_room}: Found {len(room_inv)} tagged appliances")
+
+    # I. Export Asset Inventory to CSV
+    status, csv_assets = request(f"{BACKEND_BASE}/assets/export?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export assets CSV failed"
+    print(f"  [PASS] Exported Asset Inventory CSV Ledger: Size={len(str(csv_assets))} bytes")
+
+    # J. Cleanup test asset and its associated maintenance records
+    status, del_asset = request(f"{BACKEND_BASE}/assets/{asset_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete asset failed: {del_asset}"
+    print(f"  [PASS] Cleaned up Test Asset #{asset_id} and cascaded records successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 19 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 20 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

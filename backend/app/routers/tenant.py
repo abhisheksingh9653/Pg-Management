@@ -4,7 +4,7 @@ from typing import List, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -19,6 +19,9 @@ from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass, generate_pass_code
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import HousekeepingRequest, StaffMember
+from app.models.asset import PGAsset
+from app.schemas.asset import AssetResponse, TenantAssetReport
+from app.routers.assets import serialize_asset
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
 from app.schemas.staff import (
     HousekeepingRequestCreate,
@@ -1042,6 +1045,82 @@ def tenant_cancel_housekeeping(
     req.status = "Cancelled"
     db.commit()
     return {"message": "Cleaning request cancelled successfully."}
+
+
+# ============================================================================
+# TENANT ROOM & PROPERTY ASSETS
+# ============================================================================
+
+@router.get("/assets", response_model=List[AssetResponse])
+def get_tenant_room_assets(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns inventory of appliances, furniture, and fittings in the resident's assigned room and PG common areas.
+    """
+    room_no = current_tenant.room_no
+    pg_id = current_tenant.pg_id
+
+    assets = (
+        db.query(PGAsset)
+        .filter(
+            PGAsset.pg_id == pg_id,
+            or_(
+                PGAsset.room_number == room_no,
+                PGAsset.room_number == None,
+            ),
+        )
+        .order_by(PGAsset.room_number.desc(), PGAsset.name.asc())
+        .all()
+    )
+    return [serialize_asset(a) for a in assets]
+
+
+@router.post("/assets/report")
+def tenant_report_asset_defect(
+    payload: TenantAssetReport,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident flags a malfunction or damage on an asset in their room.
+    Automatically creates a maintenance complaint ticket and sets the asset status to 'Under Maintenance'.
+    """
+    asset = db.query(PGAsset).filter(PGAsset.id == payload.asset_id, PGAsset.pg_id == current_tenant.pg_id).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found in your property.")
+
+    # Update asset status
+    asset.status = "Under Maintenance"
+    asset.condition = "Needs Repair"
+
+    # Auto-generate maintenance complaint
+    desc = payload.defect_description or payload.issue_description or "Defect reported"
+    sev = payload.urgency or payload.severity or "Normal"
+    cat = "Electrical" if "Electronics" in asset.category else ("Plumbing" if "Plumbing" in asset.category else "Maintenance")
+    prio = "Urgent" if sev in ("Urgent", "High") else "Medium"
+
+    ticket = Complaint(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        room_no=current_tenant.room_no or "",
+        title=f"Asset Fault: {asset.name} ({asset.asset_tag})",
+        category=cat,
+        priority=prio,
+        description=f"Resident reported issue: {desc}. Asset Tag: {asset.asset_tag}, Room: {current_tenant.room_no}",
+        status="Open",
+        created_at=datetime.utcnow(),
+    )
+    db.add(ticket)
+    db.commit()
+    db.refresh(ticket)
+
+    return {
+        "message": "Asset issue reported successfully. Maintenance ticket logged.",
+        "complaint_id": ticket.id,
+        "asset_status": asset.status,
+    }
 
 
 

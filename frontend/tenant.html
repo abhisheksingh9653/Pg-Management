@@ -360,6 +360,21 @@
           <span>Room Cleaning & Housekeeping</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-assets-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-assets"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-assets"
+          aria-selected="false"
+        >
+          <i class="bi bi-box-seam fs-6 text-warning"></i>
+          <span>Room Appliances & Assets</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -1085,6 +1100,93 @@
           </div>
         </div>
       </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 9: ROOM APPLIANCES & ASSETS INVENTORY                   -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-assets" role="tabpanel" aria-labelledby="nav-tenant-assets-tab">
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+              <div>
+                <h5 class="fw-bold mb-1 text-dark">
+                  <i class="bi bi-box-seam text-warning me-2"></i>Room Appliances & Property Assets
+                </h5>
+                <p class="text-muted small mb-0">
+                  Tagging record of electrical appliances, furniture, and common amenities for your room. Report any breakdown or defect instantly.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1"
+                onclick="TenantPortal.loadTenantAssets()"
+              >
+                <i class="bi bi-arrow-clockwise"></i>
+                <span>Refresh Inventory</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <!-- Room Assets Card -->
+          <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-door-closed-fill text-primary fs-5"></i>
+                  <h6 class="fw-bold mb-0 text-dark">My Room Appliances & Furniture</h6>
+                </div>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-3" id="tenantRoomAssetsCount">0 Items</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
+                      <th class="ps-3">Item & Tag</th>
+                      <th>Category</th>
+                      <th>Condition</th>
+                      <th>Status</th>
+                      <th class="text-end pe-3">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tenantRoomAssetsBody">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Common Amenities Card -->
+          <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-building-fill text-info fs-5"></i>
+                  <h6 class="fw-bold mb-0 text-dark">Common Area Amenities</h6>
+                </div>
+                <span class="badge bg-secondary-subtle text-dark rounded-pill px-3" id="tenantCommonAssetsCount">0 Items</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
+                      <th class="ps-3">Item & Tag</th>
+                      <th>Condition</th>
+                      <th>Status</th>
+                      <th class="text-end pe-3">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tenantCommonAssetsBody">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -1518,6 +1620,69 @@
           <div class="modal-footer bg-light justify-content-between">
             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="btn btn-warning btn-sm px-3 fw-bold">Submit Rating</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Appliance / Asset Defect Modal -->
+  <div class="modal fade" id="reportAssetDefectModal" tabindex="-1" aria-labelledby="reportAssetDefectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <form id="tenantReportAssetDefectForm">
+          <input type="hidden" id="report-asset-id" />
+          <div class="modal-header bg-danger text-white rounded-top-4">
+            <h6 class="modal-title fw-bold" id="reportAssetDefectModalLabel">
+              <i class="bi bi-exclamation-triangle-fill me-2"></i>Report Appliance / Asset Defect
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="p-3 bg-light rounded-3 border mb-3">
+              <div class="row g-1">
+                <div class="col-7">
+                  <span class="small text-muted d-block">Appliance / Item:</span>
+                  <strong class="text-dark small" id="report-asset-name">-</strong>
+                  <div class="font-monospace small text-primary fw-semibold" id="report-asset-tag">-</div>
+                </div>
+                <div class="col-5 text-end">
+                  <span class="small text-muted d-block">Location:</span>
+                  <strong class="text-dark small" id="report-asset-location">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="report-urgency-select" class="form-label small fw-semibold">Urgency Level <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" id="report-urgency-select" required>
+                <option value="Low">Low (Can be checked during routine visit)</option>
+                <option value="Medium">Medium (Needs attention in 24-48 hrs)</option>
+                <option value="High" selected>High (Important appliance issue)</option>
+                <option value="Urgent">Urgent (Breakdown / Leaking / Safety hazard)</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="report-defect-desc" class="form-label small fw-semibold">Defect / Breakdown Details <span class="text-danger">*</span></label>
+              <textarea
+                class="form-control form-control-sm"
+                id="report-defect-desc"
+                rows="3"
+                placeholder="Describe what went wrong (e.g. AC tripping MCB, geyser leaking water, chair leg loose)..."
+                required
+                minlength="5"
+              ></textarea>
+            </div>
+            <div class="form-text text-muted" style="font-size: 0.74rem;">
+              <i class="bi bi-info-circle me-1"></i>Submitting this will flag the appliance under maintenance and instantly generate an operational maintenance ticket.
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold" id="btnSubmitAssetReport">
+              <i class="bi bi-send me-1"></i>Report Defect
+            </button>
           </div>
         </form>
       </div>

@@ -12,6 +12,7 @@ from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
+from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 
 __all__ = [
     "User",
@@ -33,5 +34,8 @@ __all__ = [
     "StaffMember",
     "HousekeepingRequest",
     "StaffSalaryPayment",
+    "PGAsset",
+    "AssetMaintenanceLog",
+    "AssetAuditItem",
 ]
 
