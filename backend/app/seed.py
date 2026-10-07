@@ -1,5 +1,5 @@
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, SessionLocal, engine
@@ -19,6 +19,7 @@ from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
+from app.models.agreement import RentalAgreement, TenantDocument, compute_digital_seal
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -1087,6 +1088,186 @@ def seed_inquiry_records(db: Session, admin_user: User, pg: PG, customers: list)
         db.commit()
 
 
+def seed_agreement_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed legal 11-month rental agreements, dual signatures, SHA-256 seals, e-stamps, and vault documents."""
+    existing = db.query(RentalAgreement).filter(RentalAgreement.pg_id == pg.id).count()
+    if existing == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating rental agreements and document vault records for {pg.name}...")
+        now = datetime.now(timezone.utc)
+        today = date.today()
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        # 1. Aarav Sharma - Fully Executed 11-Month Agreement
+        agr1_num = "AGR-202601-1001"
+        seal1 = compute_digital_seal(
+            agreement_number=agr1_num,
+            pg_id=pg.id,
+            customer_id=c1.id,
+            rent=8500.0,
+            start_date=today - timedelta(days=270),
+            end_date=today + timedelta(days=64),
+            manager_name="admin",
+            resident_name=c1.name,
+        )
+        agr1 = RentalAgreement(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            agreement_number=agr1_num,
+            room_number=c1.room_no or "101",
+            bed_number=c1.bed_no or "Bed A",
+            start_date=today - timedelta(days=270),
+            end_date=today + timedelta(days=64),
+            lock_in_period_months=3,
+            notice_period_days=30,
+            monthly_rent=8500.0,
+            security_deposit=17000.0,
+            maintenance_charges=500.0,
+            utility_terms="Electricity charged as per private submeter reading at Rs. 10 per kWh unit. Water and high-speed Wi-Fi included in base monthly rent.",
+            house_rules=(
+                "1. Gate closes at 11:00 PM; night-out passes required for overnight absence.\n"
+                "2. Non-resident visitors permitted in common areas only between 09:00 AM and 08:00 PM.\n"
+                "3. Strictly no smoking, alcohol, narcotics, or hazardous items inside premises.\n"
+                "4. Maintain quiet hours between 11:00 PM and 06:00 AM."
+            ),
+            status="Fully Executed",
+            e_stamp_number="IN-KA-990144882200",
+            e_stamp_amount=100.0,
+            manager_signed_at=now - timedelta(days=270),
+            manager_signatory_name="admin",
+            resident_signed_at=now - timedelta(days=269),
+            resident_signatory_name=c1.name,
+            resident_signature_ip="106.51.78.12",
+            digital_seal_hash=seal1,
+            notes="Original 11-month lease executed with e-stamp duty verification.",
+            created_at=now - timedelta(days=270),
+        )
+
+        # 2. Priya Patel - Pending Resident Signature
+        agr2 = RentalAgreement(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            agreement_number="AGR-202610-2044",
+            room_number=c2.room_no or "102",
+            bed_number=c2.bed_no or "Bed A",
+            start_date=today - timedelta(days=10),
+            end_date=today + timedelta(days=324),
+            lock_in_period_months=3,
+            notice_period_days=30,
+            monthly_rent=9000.0,
+            security_deposit=18000.0,
+            maintenance_charges=0.0,
+            utility_terms="Electricity charged as per private submeter reading at Rs. 10 per kWh unit.",
+            status="Pending Resident Signature",
+            e_stamp_number="IN-KA-778811223344",
+            e_stamp_amount=100.0,
+            manager_signed_at=now - timedelta(days=10),
+            manager_signatory_name="admin",
+            notes="Manager pre-signed. Awaiting tenant OTP/digital signature on mobile portal.",
+            created_at=now - timedelta(days=10),
+        )
+
+        # 3. Sneha Reddy - Expiring in 19 Days (Ready for 1-Click Renewal)
+        agr3_num = "AGR-202511-3091"
+        seal3 = compute_digital_seal(
+            agreement_number=agr3_num,
+            pg_id=pg.id,
+            customer_id=c3.id,
+            rent=8000.0,
+            start_date=today - timedelta(days=315),
+            end_date=today + timedelta(days=19),
+            manager_name="admin",
+            resident_name=c3.name,
+        )
+        agr3 = RentalAgreement(
+            pg_id=pg.id,
+            customer_id=c3.id,
+            agreement_number=agr3_num,
+            room_number=c3.room_no or "201",
+            bed_number=c3.bed_no or "Bed B",
+            start_date=today - timedelta(days=315),
+            end_date=today + timedelta(days=19),
+            lock_in_period_months=3,
+            notice_period_days=30,
+            monthly_rent=8000.0,
+            security_deposit=16000.0,
+            status="Fully Executed",
+            e_stamp_number="IN-KA-554433221100",
+            e_stamp_amount=100.0,
+            manager_signed_at=now - timedelta(days=315),
+            manager_signatory_name="admin",
+            resident_signed_at=now - timedelta(days=314),
+            resident_signatory_name=c3.name,
+            resident_signature_ip="49.207.210.88",
+            digital_seal_hash=seal3,
+            notes="11-month agreement ending soon. Renewal notification dispatched.",
+            created_at=now - timedelta(days=315),
+        )
+
+        db.add_all([agr1, agr2, agr3])
+        db.commit()
+
+    existing_docs = db.query(TenantDocument).filter(TenantDocument.pg_id == pg.id).count()
+    if existing_docs == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating tenant document vault records for {pg.name}...")
+        now = datetime.now(timezone.utc)
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        # Seed Tenant Document Vault
+        doc1 = TenantDocument(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            document_type="Government ID / Aadhaar",
+            document_title="Front & Back Aadhaar Scan (Self-Attested)",
+            document_number="XXXX-XXXX-9912",
+            file_url="vault/aadhaar_aarav_sharma.pdf",
+            verification_status="Verified / Approved",
+            verified_by="admin",
+            verified_at=now - timedelta(days=265),
+            notes="Physical UIDAI card verified during room move-in.",
+            created_at=now - timedelta(days=270),
+        )
+        doc2 = TenantDocument(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            document_type="College / Workplace ID",
+            document_title="Infosys Corporate Employee Smartcard",
+            document_number="INFY-89211",
+            file_url="vault/workid_aarav_infosys.jpg",
+            verification_status="Verified / Approved",
+            verified_by="admin",
+            verified_at=now - timedelta(days=265),
+            notes="Verified through employer email intimation.",
+            created_at=now - timedelta(days=270),
+        )
+        doc3 = TenantDocument(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            document_type="Government ID / Aadhaar",
+            document_title="Aadhaar Card Copy",
+            document_number="XXXX-XXXX-4455",
+            file_url="vault/aadhaar_priya_patel.pdf",
+            verification_status="Pending Verification",
+            notes="Uploaded via resident portal. Awaiting front desk inspection.",
+            created_at=now - timedelta(days=9),
+        )
+        doc4 = TenantDocument(
+            pg_id=pg.id,
+            customer_id=c3.id,
+            document_type="College / Workplace ID",
+            document_title="Amazon Tech Badge",
+            document_number="AMZ-77192",
+            file_url="vault/badge_sneha_amz.jpg",
+            verification_status="Verified / Approved",
+            verified_by="admin",
+            verified_at=now - timedelta(days=300),
+            notes="Verified active employment.",
+            created_at=now - timedelta(days=310),
+        )
+
+        db.add_all([doc1, doc2, doc3, doc4])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -1108,6 +1289,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_onboarding_records(db, admin_user, pg1, customers)
             seed_gate_pass_records(db, admin_user, pg1, customers)
             seed_inquiry_records(db, admin_user, pg1, customers)
+            seed_agreement_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1718,7 +1900,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Prospective Inquiries & Bed Reservations
         seed_inquiry_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, and inquiries seeded successfully!")
+        # Seed realistic Rental Agreements & Document Vault
+        seed_agreement_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, staff, assets, onboarding, gate passes, inquiries, and agreements seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

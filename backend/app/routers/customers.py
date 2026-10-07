@@ -254,10 +254,27 @@ def delete_customer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Permanently delete a customer record.
-    """
     customer = get_user_customer(customer_id, current_user.id, db)
+
+    # Clean up any child or related records in SQLite to prevent orphan constraint issues
+    try:
+        from app.models.tenant_onboarding import TenantOnboarding
+        db.query(TenantOnboarding).filter(TenantOnboarding.customer_id == customer_id).delete(synchronize_session=False)
+    except Exception:
+        pass
+
+    try:
+        from app.models.agreement import RentalAgreement, TenantDocument
+        db.query(RentalAgreement).filter(RentalAgreement.customer_id == customer_id).delete(synchronize_session=False)
+        db.query(TenantDocument).filter(TenantDocument.customer_id == customer_id).delete(synchronize_session=False)
+    except Exception:
+        pass
+
+    try:
+        from app.models.inquiry import Inquiry
+        db.query(Inquiry).filter(Inquiry.converted_customer_id == customer_id).update({Inquiry.converted_customer_id: None}, synchronize_session=False)
+    except Exception:
+        pass
 
     db.delete(customer)
     db.commit()

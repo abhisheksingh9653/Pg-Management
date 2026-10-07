@@ -544,17 +544,24 @@ def convert_lead_to_resident(
         db.add(payment_rec)
         inq.token_status = "Applied to Rent/Deposit"
 
-    # 3. Auto-create TenantOnboarding profile for Form-10 compliance
-    onboarding_profile = TenantOnboarding(
-        pg_id=inq.pg_id,
-        customer_id=new_customer.id,
-        police_station_name="Local Police Station (Jurisdiction)",
-        police_verification_status="Pending",
-        father_or_guardian_name=conv_in.emergency_contact_name,
-        father_or_guardian_phone=conv_in.emergency_contact_phone,
-        notes=f"Auto-generated on lead conversion from Inquiry #{inq.inquiry_number}.",
-    )
-    db.add(onboarding_profile)
+    # 3. Auto-create or update TenantOnboarding profile for Form-10 compliance
+    existing_ob = db.query(TenantOnboarding).filter(TenantOnboarding.customer_id == new_customer.id).first()
+    if existing_ob:
+        if conv_in.emergency_contact_name:
+            existing_ob.father_or_guardian_name = conv_in.emergency_contact_name
+        if conv_in.emergency_contact_phone:
+            existing_ob.father_or_guardian_phone = conv_in.emergency_contact_phone
+    else:
+        onboarding_profile = TenantOnboarding(
+            pg_id=inq.pg_id,
+            customer_id=new_customer.id,
+            police_station_name="Local Police Station (Jurisdiction)",
+            police_verification_status="Pending",
+            father_or_guardian_name=conv_in.emergency_contact_name,
+            father_or_guardian_phone=conv_in.emergency_contact_phone,
+            notes=f"Auto-generated on lead conversion from Inquiry #{inq.inquiry_number}.",
+        )
+        db.add(onboarding_profile)
 
     # 4. Update Inquiry
     inq.status = "Converted to Resident"

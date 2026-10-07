@@ -17,6 +17,7 @@ from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
 from app.models.inquiry import Inquiry
+from app.models.agreement import RentalAgreement, TenantDocument
 
 __all__ = [
     "User",
@@ -45,5 +46,7 @@ __all__ = [
     "TenantOnboarding",
     "ResidentGatePass",
     "Inquiry",
+    "RentalAgreement",
+    "TenantDocument",
 ]
 

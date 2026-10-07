@@ -215,6 +215,26 @@ const TenantPortal = {
       });
     }
 
+    // Rental Agreements & Document Vault tab activation refresh
+    const agreementsTabBtn = document.getElementById("nav-tenant-agreements-tab");
+    if (agreementsTabBtn) {
+      agreementsTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantAgreements();
+      });
+    }
+
+    // Tenant Sign Agreement Form Submit
+    const tenantSignForm = document.getElementById("tenantSignAgreementForm");
+    if (tenantSignForm) {
+      tenantSignForm.addEventListener("submit", (e) => this.handleTenantSign(e));
+    }
+
+    // Tenant Upload KYC Document Form Submit
+    const tenantUploadDocForm = document.getElementById("tenantUploadDocForm");
+    if (tenantUploadDocForm) {
+      tenantUploadDocForm.addEventListener("submit", (e) => this.handleTenantUploadDoc(e));
+    }
+
     // Submit Tenant Gate Pass Request
     const gatePassForm = document.getElementById("tenantGatePassForm");
     if (gatePassForm) {
@@ -2847,6 +2867,351 @@ const TenantPortal = {
     }
   },
 
+  async loadTenantAgreements() {
+    try {
+      const agreements = await this.apiRequest("/tenant/agreements");
+      this.renderTenantAgreements(agreements);
+
+      const docs = await this.apiRequest("/tenant/documents");
+      this.renderTenantDocuments(docs);
+
+      const pending = Array.isArray(agreements) && agreements.some(a => a.status === "Pending Resident Signature" || (!a.resident_signed_at && a.status !== "Renewed" && a.status !== "Expired"));
+      const badge = document.getElementById("tenantAgreementsBadge");
+      if (badge) {
+        if (pending) {
+          badge.classList.remove("d-none");
+        } else {
+          badge.classList.add("d-none");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load tenant agreements:", err);
+      const tbody = document.getElementById("tenantAgreementsTableBody");
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger small">${err.message}</td></tr>`;
+      }
+    }
+  },
+
+  renderTenantAgreements(agreements) {
+    const tbody = document.getElementById("tenantAgreementsTableBody");
+    if (!tbody) return;
+
+    if (!agreements || agreements.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted small">
+            <i class="bi bi-file-earmark-text fs-3 d-block mb-1 text-secondary opacity-50"></i>
+            No rental agreements registered yet.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = agreements.map(a => {
+      let statusBadge = "";
+      if (a.status === "Fully Executed") {
+        statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-patch-check-fill me-1"></i>Fully Executed</span>';
+      } else if (a.status === "Pending Resident Signature") {
+        statusBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-pen me-1"></i>Signature Required</span>';
+      } else if (a.status === "Renewed") {
+        statusBadge = '<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-arrow-repeat me-1"></i>Renewed</span>';
+      } else {
+        statusBadge = `<span class="badge bg-secondary-subtle text-secondary">${a.status}</span>`;
+      }
+
+      let sealPill = "";
+      if (a.digital_seal_hash) {
+        sealPill = `<span class="badge bg-dark-subtle text-dark font-monospace" title="${a.digital_seal_hash}"><i class="bi bi-fingerprint me-1"></i>${a.digital_seal_hash.substring(0, 8)}...</span>`;
+      } else {
+        sealPill = '<span class="small text-muted font-monospace">Pending seal</span>';
+      }
+
+      const stampPill = a.e_stamp_number 
+        ? `<div class="small font-monospace text-primary fw-semibold" style="font-size: 0.72rem;"><i class="bi bi-award me-1"></i>${a.e_stamp_number} (₹${a.e_stamp_amount || 100})</div>` 
+        : '';
+
+      return `
+        <tr>
+          <td class="ps-3">
+            <div class="fw-bold text-dark font-monospace">${a.agreement_number}</div>
+            ${stampPill}
+          </td>
+          <td>
+            <div class="fw-semibold text-dark small">${a.start_date} to ${a.end_date}</div>
+            <div class="small text-muted" style="font-size: 0.72rem;">11-Mo Periodic Lease</div>
+          </td>
+          <td>
+            <div class="fw-bold text-success small">₹${Number(a.monthly_rent || 0).toLocaleString()} <span class="small text-muted fw-normal">/mo</span></div>
+            <div class="small text-muted" style="font-size: 0.72rem;">Deposit: ₹${Number(a.security_deposit || 0).toLocaleString()}</div>
+          </td>
+          <td>${statusBadge}</td>
+          <td>${sealPill}</td>
+          <td class="pe-3 text-end">
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1" style="font-size: 0.75rem;" onclick="TenantPortal.openTenantViewModal(${a.id})">
+                <i class="bi bi-printer me-1"></i>View Agreement
+              </button>
+              ${!a.resident_signed_at && a.status !== "Renewed" ? `
+                <button class="btn btn-warning btn-sm rounded-pill px-3 py-1 ms-1 fw-semibold text-dark" style="font-size: 0.75rem;" onclick="TenantPortal.openTenantSignModal(${a.id}, '${a.agreement_number}', ${a.monthly_rent}, '${a.start_date} to ${a.end_date}')">
+                  <i class="bi bi-pen-fill me-1"></i>E-Sign Now
+                </button>
+              ` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  },
+
+  renderTenantDocuments(docs) {
+    const tbody = document.getElementById("tenantDocumentsTableBody");
+    if (!tbody) return;
+
+    if (!docs || docs.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center py-4 text-muted small">
+            <i class="bi bi-safe fs-3 d-block mb-1 text-secondary opacity-50"></i>
+            No personal documents uploaded to vault yet. Click "Upload KYC Document" above.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = docs.map(d => {
+      let statusBadge = "";
+      if (d.verification_status === "Verified / Approved") {
+        statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-shield-check me-1"></i>Verified</span>';
+      } else if (d.verification_status === "Rejected / Re-upload Required") {
+        statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-shield-x me-1"></i>Rejected</span>`;
+      } else {
+        statusBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-hourglass-split me-1"></i>Pending Review</span>';
+      }
+
+      return `
+        <tr>
+          <td class="ps-3">
+            <span class="badge bg-light text-dark border">${this.escapeHtml(d.document_type)}</span>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark small">${this.escapeHtml(d.document_title)}</div>
+            <div class="small text-muted font-monospace" style="font-size: 0.72rem;">${this.escapeHtml(d.document_number || "No Document No")}</div>
+          </td>
+          <td>
+            <a href="${this.escapeHtml(d.file_url)}" target="_blank" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-0" style="font-size: 0.75rem;">
+              <i class="bi bi-box-arrow-up-right me-1"></i>View Asset
+            </a>
+          </td>
+          <td>
+            ${statusBadge}
+            ${d.rejection_reason ? `<div class="small text-danger mt-1" style="font-size: 0.7rem;">Reason: ${this.escapeHtml(d.rejection_reason)}</div>` : ''}
+          </td>
+          <td class="pe-3 text-end text-muted small" style="font-size: 0.72rem;">
+            ${new Date(d.created_at).toLocaleDateString()}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  },
+
+  openTenantSignModal(agreementId, agreementNumber, rent, tenure) {
+    document.getElementById("t-sign-agr-id").value = agreementId;
+    document.getElementById("t-sign-agr-number").textContent = agreementNumber;
+    document.getElementById("t-sign-rent").textContent = `₹${Number(rent || 0).toLocaleString()} /mo`;
+    document.getElementById("t-sign-tenure").textContent = tenure;
+
+    const nameInput = document.getElementById("t-sign-name");
+    if (nameInput) {
+      nameInput.value = this.tenant?.name || "";
+    }
+
+    const modalEl = document.getElementById("tenantSignAgreementModal");
+    if (modalEl && window.bootstrap) {
+      const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+      modal.show();
+    }
+  },
+
+  async handleTenantSign(e) {
+    e.preventDefault();
+    const agreementId = document.getElementById("t-sign-agr-id").value;
+    const signatory_name = document.getElementById("t-sign-name").value.trim();
+    const btn = document.getElementById("btnConfirmTenantSign");
+
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await this.apiRequest(`/tenant/agreements/${agreementId}/sign`, {
+        method: "POST",
+        body: JSON.stringify({
+          role: "resident",
+          signatory_name
+        })
+      });
+
+      this.showToast(`Agreement ${res.agreement_number} digitally signed & executed successfully!`, "success");
+
+      const modalEl = document.getElementById("tenantSignAgreementModal");
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+      }
+
+      this.loadTenantAgreements();
+    } catch (err) {
+      this.showToast(err.message || "Failed to sign agreement.", "danger");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async openTenantViewModal(agreementId) {
+    try {
+      const doc = await this.apiRequest(`/tenant/agreements/${agreementId}/printable`);
+      const container = document.getElementById("tenantPrintableSheet");
+      if (container) {
+        container.innerHTML = `
+          <div class="p-4 bg-white text-dark shadow-sm rounded border">
+            <!-- E-Stamp Header -->
+            <div class="border border-2 border-dark p-3 mb-4 rounded bg-light">
+              <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                <div>
+                  <span class="badge bg-dark text-uppercase font-monospace mb-1">State Government e-Stamp Certificate</span>
+                  <h6 class="fw-bold mb-0 text-dark">CERTIFICATE OF E-STAMP DUTY</h6>
+                </div>
+                <div class="text-end">
+                  <div class="font-monospace fw-bold text-primary small">${doc.e_stamp_number || "IN-KA0000000000N"}</div>
+                  <div class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.72rem;">Stamp Duty: ₹${doc.e_stamp_amount || 100}</div>
+                </div>
+              </div>
+              <div class="row g-2 small" style="font-size: 0.75rem;">
+                <div class="col-6"><strong>First Party (Landlord):</strong> ${this.escapeHtml(doc.landlord_name || doc.pg_name)}</div>
+                <div class="col-6"><strong>Second Party (Resident):</strong> ${this.escapeHtml(doc.resident_name)}</div>
+                <div class="col-6"><strong>Premises:</strong> ${this.escapeHtml(doc.pg_name)} - Room ${doc.room_number || "N/A"}, Bed ${doc.bed_number || "N/A"}</div>
+                <div class="col-6"><strong>Ref No:</strong> <span class="font-monospace fw-bold">${doc.agreement_number}</span></div>
+              </div>
+            </div>
+
+            <!-- Title -->
+            <div class="text-center my-3">
+              <h5 class="fw-bold text-uppercase text-decoration-underline" style="letter-spacing: 1px;">
+                RESIDENTIAL TENANCY & PG ACCOMMODATION AGREEMENT
+              </h5>
+              <p class="text-muted small mb-0">Standard 11-Month Periodic Tenancy Agreement</p>
+            </div>
+
+            <!-- Body Clauses -->
+            <div class="small lh-base mb-4" style="font-size: 0.8rem;">
+              <p>
+                This Agreement is entered into on <strong>${doc.start_date}</strong> between <strong>${this.escapeHtml(doc.landlord_name || doc.pg_name)}</strong> (Lessor) 
+                and <strong>${this.escapeHtml(doc.resident_name)}</strong>, occupying Room <strong>${doc.room_number || "N/A"}</strong>, 
+                Bed <strong>${doc.bed_number || "N/A"}</strong> (Lessee).
+              </p>
+              <h6 class="fw-bold mt-3 mb-1" style="font-size: 0.85rem;">1. DURATION & RENT</h6>
+              <p>
+                Duration is <strong>${doc.tenure_months || 11} calendar months</strong> from <strong>${doc.start_date}</strong> to <strong>${doc.end_date}</strong>. 
+                Monthly rent is fixed at <strong>₹${Number(doc.monthly_rent || 0).toLocaleString()}</strong>, payable by the 5th of each month. 
+                Refundable security deposit is <strong>₹${Number(doc.security_deposit || 0).toLocaleString()}</strong>.
+              </p>
+              <h6 class="fw-bold mt-3 mb-1" style="font-size: 0.85rem;">2. LOCK-IN & NOTICE PERIOD</h6>
+              <p>
+                Lock-in period is <strong>${doc.lock_in_period_months || 1} month(s)</strong>. Notice period for departure is <strong>${doc.notice_period_days || 30} days</strong>.
+              </p>
+              <h6 class="fw-bold mt-3 mb-1" style="font-size: 0.85rem;">3. UTILITIES & RULES</h6>
+              <p>
+                ${this.escapeHtml(doc.utility_terms || "Sub-meter electric billing at prescribed rates. Water & WiFi included.")}<br/>
+                ${this.escapeHtml(doc.house_rules || "Zero tolerance for illicit activities. Quiet hours 10:30 PM - 6:00 AM.")}
+              </p>
+            </div>
+
+            <!-- Signatures & Seal -->
+            <div class="border border-2 p-3 rounded bg-light">
+              <div class="row g-2" style="font-size: 0.78rem;">
+                <div class="col-6 border-end">
+                  <strong class="text-dark">Lessor / Manager:</strong> ${this.escapeHtml(doc.manager_signatory_name || "PG Manager")}<br/>
+                  <span class="text-muted">Signed: ${doc.manager_signed_at ? new Date(doc.manager_signed_at).toLocaleString() : "Signed"}</span>
+                </div>
+                <div class="col-6">
+                  <strong class="text-dark">Lessee / Resident:</strong> ${this.escapeHtml(doc.resident_signatory_name || doc.resident_name)}<br/>
+                  <span class="${doc.resident_signed_at ? 'text-success' : 'text-danger'}">
+                    ${doc.resident_signed_at ? `Signed on ${new Date(doc.resident_signed_at).toLocaleString()}` : 'Awaiting Resident Signature'}
+                  </span>
+                </div>
+              </div>
+              ${doc.digital_seal_hash ? `
+                <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+                  <div class="font-monospace small text-muted text-break" style="font-size: 0.7rem;">
+                    SHA-256 SEAL: ${doc.digital_seal_hash}
+                  </div>
+                  <span class="badge bg-success text-white ms-2">AUTHENTICATED</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      const modalEl = document.getElementById("tenantViewAgreementModal");
+      if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+      }
+    } catch (err) {
+      this.showToast(err.message || "Failed to load agreement document.", "danger");
+    }
+  },
+
+  openTenantUploadDocModal() {
+    const form = document.getElementById("tenantUploadDocForm");
+    if (form) form.reset();
+
+    const modalEl = document.getElementById("tenantUploadDocModal");
+    if (modalEl && window.bootstrap) {
+      const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+      modal.show();
+    }
+  },
+
+  async handleTenantUploadDoc(e) {
+    e.preventDefault();
+    const type = document.getElementById("t-doc-type").value;
+    const title = document.getElementById("t-doc-title").value.trim();
+    const number = document.getElementById("t-doc-number").value.trim();
+    const file_url = document.getElementById("t-doc-file-url").value.trim();
+    const notes = document.getElementById("t-doc-notes").value.trim();
+    const btn = document.getElementById("btnSubmitTenantDoc");
+
+    if (btn) btn.disabled = true;
+
+    try {
+      await this.apiRequest("/tenant/documents", {
+        method: "POST",
+        body: JSON.stringify({
+          document_type: type,
+          document_title: title,
+          document_number: number || null,
+          file_url,
+          notes: notes || null
+        })
+      });
+
+      this.showToast(`Document "${title}" uploaded to your vault successfully!`, "success");
+
+      const modalEl = document.getElementById("tenantUploadDocModal");
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+      }
+
+      this.loadTenantAgreements();
+    } catch (err) {
+      this.showToast(err.message || "Failed to upload document.", "danger");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
   escapeHtml(str) {
     if (str === null || str === undefined) return "";
     return String(str)
@@ -2863,6 +3228,7 @@ window.loadTenantUtilities = () => TenantPortal.loadTenantUtilities();
 window.loadTenantParcels = () => TenantPortal.loadTenantParcels();
 window.loadTenantOnboarding = () => TenantPortal.loadTenantOnboarding();
 window.loadTenantGatePasses = () => TenantPortal.loadGatePasses();
+window.loadTenantAgreements = () => TenantPortal.loadTenantAgreements();
 
 // Auto-initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {

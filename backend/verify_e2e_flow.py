@@ -69,6 +69,15 @@ def main():
         "js/communications.js",
         "js/settlements.js",
         "js/mess.js",
+        "js/visitors.js",
+        "js/utilities.js",
+        "js/staff.js",
+        "js/assets.js",
+        "js/parcels.js",
+        "js/onboarding.js",
+        "js/gate_passes.js",
+        "js/inquiries.js",
+        "js/agreements.js",
     ]
     for page in pages:
         status, _ = request(f"{FRONTEND_BASE}/{page}")
@@ -1702,8 +1711,158 @@ def main():
     assert status == 200, f"Delete devansh inquiry failed: {del_devansh}"
     print(f"  [PASS] Cleaned up Devansh Customer #{conv_cust_id} and Inquiry #{lead_id} successfully")
 
+    # =========================================================================
+    # STEP 25: Digital Rental Agreements, E-Signatures, Stamp Duty & Tenant
+    #          Document Vault with 1-Click Auto-Renewal Engine
+    # =========================================================================
+    print("\n>>> STEP 25: Digital Rental Agreements, E-Signatures, Stamp Duty & Document Vault")
+
+    # A. Admin queries Agreements & Vault Stats
+    agr_cust_id = t_profile.get("id")
+    agr_pg_id = t_profile.get("pg_id")
+    status, agr_stats = request(f"{BACKEND_BASE}/agreements/stats?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Fetch agreement stats failed: {agr_stats}"
+    assert "total_agreements" in agr_stats
+    assert "pending_resident_signature" in agr_stats
+    assert "fully_executed" in agr_stats
+    assert "expiring_in_30_days" in agr_stats
+    assert "total_documents_in_vault" in agr_stats
+    print(f"  [PASS] Agreements & Vault Stats Ribbon: Total={agr_stats.get('total_agreements')}, PendingSign={agr_stats.get('pending_resident_signature')}, Executed={agr_stats.get('fully_executed')}, ExpiringSoon={agr_stats.get('expiring_in_30_days')}, VaultDocs={agr_stats.get('total_documents_in_vault')}")
+
+    # B. Admin generates new 11-Month Periodic Rental Agreement with e-Stamp Duty
+    agr_start = date.today().isoformat()
+    agr_payload = {
+        "customer_id": agr_cust_id,
+        "pg_id": agr_pg_id,
+        "room_number": "101",
+        "bed_number": "Bed A",
+        "start_date": agr_start,
+        "lock_in_period_months": 1,
+        "notice_period_days": 30,
+        "monthly_rent": 9500.0,
+        "security_deposit": 19000.0,
+        "maintenance_charges": 500.0,
+        "utility_terms": "Electricity per sub-meter, high-speed WiFi included.",
+        "house_rules": "Zero tolerance for illicit substances. Quiet hours 10:30 PM - 6:00 AM.",
+        "e_stamp_number": "IN-KA994820194820N",
+        "e_stamp_amount": 100.0,
+        "manager_signatory_name": "PG Operations Desk",
+        "pre_sign_manager": True
+    }
+    status, created_agr = request(f"{BACKEND_BASE}/agreements", method="POST", data=agr_payload, headers=auth_headers)
+    assert status == 201, f"Admin create agreement failed: {created_agr}"
+    agr_id = created_agr.get("id")
+    agr_num = created_agr.get("agreement_number")
+    assert agr_id is not None
+    assert agr_num is not None and agr_num.startswith("AGR-")
+    assert created_agr.get("status") == "Pending Resident Signature"
+    assert created_agr.get("manager_signed_at") is not None
+    assert created_agr.get("resident_signed_at") is None
+    assert created_agr.get("digital_seal_hash") is None
+    assert created_agr.get("tenure_months") == 11
+    print(f"  [PASS] Generated 11-Month Rental Agreement #{agr_id}: Ref='{agr_num}', Tenure='{created_agr.get('start_date')} to {created_agr.get('end_date')}', Stamp='{created_agr.get('e_stamp_number')}', Status='{created_agr.get('status')}'")
+
+    # C. Resident Portal verifies incoming agreement awaiting e-signature
+    status, t_agrs = request(f"{BACKEND_BASE}/tenant/agreements", headers=tenant_headers)
+    assert status == 200, f"Tenant agreements fetch failed: {t_agrs}"
+    t_agr_match = next((item for item in t_agrs if item.get("id") == agr_id), None)
+    assert t_agr_match is not None, f"Agreement {agr_num} not found in tenant feed"
+    assert t_agr_match.get("status") == "Pending Resident Signature"
+    print(f"  [PASS] Resident Portal Received Agreement: Ref='{agr_num}' awaiting digital signature")
+
+    # D. Resident digitally e-signs agreement (affixes digital signature & computes SHA-256 seal)
+    sign_payload = {
+        "role": "resident",
+        "signatory_name": t_profile.get("name")
+    }
+    status, signed_agr = request(f"{BACKEND_BASE}/tenant/agreements/{agr_id}/sign", method="POST", data=sign_payload, headers=tenant_headers)
+    assert status == 200, f"Tenant sign agreement failed: {signed_agr}"
+    assert signed_agr.get("status") == "Fully Executed"
+    assert signed_agr.get("resident_signed_at") is not None
+    assert signed_agr.get("resident_signatory_name") == t_profile.get("name")
+    seal_hash = signed_agr.get("digital_seal_hash")
+    assert seal_hash is not None and len(seal_hash) == 64, f"Invalid SHA-256 seal: {seal_hash}"
+    print(f"  [PASS] Resident Affixed E-Signature: Agreement fully executed with SHA-256 Digital Seal [{seal_hash[:16]}...]")
+
+    # E. Fetch Printable Legal Tenancy Sheet Preview with e-Stamp Duty Header
+    status, printable_sheet = request(f"{BACKEND_BASE}/agreements/{agr_id}/printable", headers=auth_headers)
+    assert status == 200, f"Fetch printable agreement failed: {printable_sheet}"
+    assert printable_sheet.get("e_stamp_number") == "IN-KA994820194820N"
+    assert printable_sheet.get("digital_seal_hash") == seal_hash
+    assert printable_sheet.get("resident_signed_at") is not None
+    assert len(printable_sheet.get("clauses", [])) >= 4
+    print(f"  [PASS] Legal Document Sheet Preview: Verified {len(printable_sheet.get('clauses'))} standard tenancy clauses, e-Stamp banner, and dual digital signatures")
+
+    # F. 1-Click Auto-Renewal Engine: Extends lease by 11 calendar months
+    renew_start = (date.fromisoformat(created_agr.get("end_date")) + timedelta(days=1)).isoformat()
+    renew_payload = {
+        "new_start_date": renew_start,
+        "monthly_rent": 10200.0,
+        "security_deposit": 19000.0,
+        "e_stamp_number": "IN-KA772819283910N",
+        "e_stamp_amount": 100.0,
+        "notes": "Annual escalation renewal. Prior security deposit carried over."
+    }
+    status, renewed_agr = request(f"{BACKEND_BASE}/agreements/{agr_id}/renew", method="POST", data=renew_payload, headers=auth_headers)
+    assert status in (200, 201), f"1-Click renewal failed: {renewed_agr}"
+    new_agr_id = renewed_agr.get("id")
+    new_agr_num = renewed_agr.get("agreement_number")
+    assert new_agr_id != agr_id
+    assert renewed_agr.get("renewal_parent_id") == agr_id
+    assert renewed_agr.get("monthly_rent") == 10200.0
+    print(f"  [PASS] 1-Click Auto-Renewal Engine: Created Extended Agreement #{new_agr_id} ('{new_agr_num}') with revised rent Rs.10,200/mo")
+
+    # Verify old agreement status transitioned to 'Renewed'
+    status, old_agr_check = request(f"{BACKEND_BASE}/agreements/{agr_id}", headers=auth_headers)
+    assert status == 200
+    assert old_agr_check.get("status") == "Renewed"
+    print(f"  [PASS] Verified Old Agreement Status Transition: Ref='{agr_num}' marked '{old_agr_check.get('status')}'")
+
+    # G. Tenant Document Vault Lifecycle: Resident Uploads KYC Document
+    doc_payload = {
+        "document_type": "Government ID / Aadhaar",
+        "document_title": "Aadhaar Card Front and Back Copy",
+        "document_number": "9988-7766-4819",
+        "file_url": "/static/docs/tenant_aadhaar_card.pdf",
+        "notes": "Uploaded for compliance and police verification record."
+    }
+    status, uploaded_doc = request(f"{BACKEND_BASE}/tenant/documents", method="POST", data=doc_payload, headers=tenant_headers)
+    assert status == 201, f"Tenant document upload failed: {uploaded_doc}"
+    doc_id = uploaded_doc.get("id")
+    assert doc_id is not None
+    assert uploaded_doc.get("verification_status") == "Pending Verification"
+    print(f"  [PASS] Vaulted KYC Document #{doc_id}: Title='{uploaded_doc.get('document_title')}', Category='{uploaded_doc.get('document_type')}', Status='{uploaded_doc.get('verification_status')}'")
+
+    # H. Admin reviews & verifies document in vault
+    verify_doc_payload = {
+        "status": "Verified / Approved",
+        "verified_by": "Compliance Officer",
+        "rejection_reason": None
+    }
+    status, verified_doc = request(f"{BACKEND_BASE}/documents/{doc_id}/verify", method="PUT", data=verify_doc_payload, headers=auth_headers)
+    assert status == 200, f"Verify document failed: {verified_doc}"
+    assert verified_doc.get("verification_status") == "Verified / Approved"
+    assert verified_doc.get("verified_by") == "Compliance Officer"
+    print(f"  [PASS] Compliance Officer Approved Document #{doc_id}: Status='{verified_doc.get('verification_status')}' by {verified_doc.get('verified_by')}")
+
+    # I. Export Agreements Register CSV
+    status, csv_agreements = request(f"{BACKEND_BASE}/agreements/export?pg_id={agr_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export agreements CSV failed"
+    assert agr_num in str(csv_agreements)
+    assert t_profile.get("name") in str(csv_agreements)
+    print(f"  [PASS] Exported Agreements Register CSV: Verified agreement record in CSV export ({len(str(csv_agreements))} bytes)")
+
+    # J. Cleanup Test Agreement and Document Records
+    status, del_doc = request(f"{BACKEND_BASE}/documents/{doc_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete document failed: {del_doc}"
+    status, del_new_agr = request(f"{BACKEND_BASE}/agreements/{new_agr_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete new agreement failed: {del_new_agr}"
+    status, del_old_agr = request(f"{BACKEND_BASE}/agreements/{agr_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete old agreement failed: {del_old_agr}"
+    print(f"  [PASS] Cleaned up Test Agreement Records (#{agr_id}, #{new_agr_id}) and Vault Document #{doc_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 24 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 25 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

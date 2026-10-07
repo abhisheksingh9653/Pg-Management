@@ -1,9 +1,9 @@
 import hashlib
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import List, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -23,14 +23,23 @@ from app.models.asset import PGAsset
 from app.models.parcel import PGParcel
 from app.models.onboarding import TenantOnboarding
 from app.models.gate_pass import ResidentGatePass
+from app.models.agreement import RentalAgreement, TenantDocument, compute_digital_seal
 from app.schemas.asset import AssetResponse, TenantAssetReport
 from app.schemas.parcel import ParcelResponse
 from app.schemas.onboarding import OnboardingResponse, OnboardingUpdate, PoliceFormResponse
 from app.schemas.gate_pass import TenantGatePassCreate, GatePassResponse
+from app.schemas.agreement import (
+    AgreementResponse,
+    AgreementSignRequest,
+    PrintableAgreementResponse,
+    TenantDocumentCreate,
+    TenantDocumentResponse,
+)
 from app.routers.assets import serialize_asset
 from app.routers.parcels import serialize_parcel
 from app.routers.onboarding import serialize_onboarding
 from app.routers.gate_passes import _enrich_gate_pass
+from app.routers.agreements import _enrich_agreement
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
 from app.schemas.staff import (
     HousekeepingRequestCreate,
@@ -1431,6 +1440,253 @@ def cancel_tenant_gate_pass(
     p.status = "Cancelled"
     db.commit()
     return {"message": "Gate pass cancelled successfully.", "id": pass_id}
+
+
+# ============================================================================
+# RESIDENT PORTAL: RENTAL AGREEMENTS & E-SIGNATURES
+# ============================================================================
+
+@router.get("/agreements", response_model=List[AgreementResponse])
+def list_tenant_agreements(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident retrieves their digital rental agreements.
+    """
+    agreements = (
+        db.query(RentalAgreement)
+        .options(joinedload(RentalAgreement.pg), joinedload(RentalAgreement.customer))
+        .filter(RentalAgreement.customer_id == current_tenant.id)
+        .order_by(RentalAgreement.created_at.desc())
+        .all()
+    )
+    return [_enrich_agreement(a) for a in agreements]
+
+
+@router.get("/agreements/{id}", response_model=AgreementResponse)
+def get_tenant_agreement(
+    id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident retrieves a single rental agreement.
+    """
+    agr = (
+        db.query(RentalAgreement)
+        .options(joinedload(RentalAgreement.pg), joinedload(RentalAgreement.customer))
+        .filter(RentalAgreement.id == id, RentalAgreement.customer_id == current_tenant.id)
+        .first()
+    )
+    if not agr:
+        raise HTTPException(status_code=404, detail="Rental agreement not found.")
+    return _enrich_agreement(agr)
+
+
+@router.post("/agreements/{id}/sign", response_model=AgreementResponse)
+def sign_tenant_agreement(
+    id: int,
+    sign_in: AgreementSignRequest,
+    req: Request,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident digitally signs their 11-month rental agreement.
+    Captures digital signature timestamp, client IP, and generates cryptographic SHA-256 seal.
+    """
+    agr = (
+        db.query(RentalAgreement)
+        .options(joinedload(RentalAgreement.pg), joinedload(RentalAgreement.customer))
+        .filter(RentalAgreement.id == id, RentalAgreement.customer_id == current_tenant.id)
+        .first()
+    )
+    if not agr:
+        raise HTTPException(status_code=404, detail="Rental agreement not found.")
+
+    if agr.status == "Fully Executed":
+        raise HTTPException(status_code=400, detail="Agreement has already been fully executed.")
+
+    now_utc = datetime.now(timezone.utc)
+    client_ip = req.client.host if req.client else "127.0.0.1"
+
+    agr.resident_signed_at = now_utc
+    agr.resident_signatory_name = sign_in.signatory_name.strip() or current_tenant.name
+    agr.resident_signature_ip = client_ip
+
+    if agr.manager_signed_at:
+        mgr_name = agr.manager_signatory_name or "Authorized Property Manager"
+        res_name = agr.resident_signatory_name
+        seal = compute_digital_seal(
+            agreement_number=agr.agreement_number,
+            pg_id=agr.pg_id,
+            customer_id=agr.customer_id,
+            rent=agr.monthly_rent,
+            start_date=agr.start_date,
+            end_date=agr.end_date,
+            manager_name=mgr_name,
+            resident_name=res_name,
+        )
+        agr.digital_seal_hash = seal
+        agr.status = "Fully Executed"
+
+    agr.updated_at = now_utc
+    db.commit()
+    db.refresh(agr)
+    return _enrich_agreement(agr)
+
+
+@router.get("/agreements/{id}/printable", response_model=PrintableAgreementResponse)
+def get_tenant_printable_agreement(
+    id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident retrieves formatted legal sheet for printing or digital download.
+    """
+    agr = (
+        db.query(RentalAgreement)
+        .options(joinedload(RentalAgreement.pg), joinedload(RentalAgreement.customer))
+        .filter(RentalAgreement.id == id, RentalAgreement.customer_id == current_tenant.id)
+        .first()
+    )
+    if not agr:
+        raise HTTPException(status_code=404, detail="Rental agreement not found.")
+
+    pg_name = agr.pg.name if agr.pg else "PG Accommodation"
+    pg_address = agr.pg.address if agr.pg else None
+    mgr_name = agr.manager_signatory_name or "Authorized Property Manager"
+    res_name = agr.resident_signatory_name or current_tenant.name
+    rules_list = [r.strip() for r in (agr.house_rules or "").split("\n") if r.strip()]
+
+    clauses = [
+        f"1. Premises & Tenure: The Resident is granted temporary licence to occupy Room {agr.room_number or 'N/A'} ({agr.bed_number or 'Bed A'}) for a fixed term of 11 months from {agr.start_date.strftime('%d %B %Y')} to {agr.end_date.strftime('%d %B %Y')}.",
+        f"2. Rent & Security Deposit: The monthly accommodation fee of Rs.{agr.monthly_rent:,.2f} is payable on or before the 5th of each calendar month. An interest-free refundable deposit of Rs.{agr.security_deposit:,.2f} is held by the PG Management.",
+        f"3. Lock-in & Notice Period: A mandatory lock-in period of {agr.lock_in_period_months} month(s) applies. Termination requires a minimum written notice of {agr.notice_period_days} days.",
+        f"4. Utilities & Amenities: {agr.utility_terms or 'Standard amenities including high-speed internet, water, and power backup are provided as per property policy.'}",
+        f"5. House Rules & Code of Conduct: Resident agrees to abide by all house guidelines: {agr.house_rules or 'Zero tolerance for illicit substances; maintain tranquility during designated hours.'}"
+    ]
+
+    return PrintableAgreementResponse(
+        agreement_number=agr.agreement_number,
+        status=agr.status,
+        e_stamp_number=agr.e_stamp_number,
+        e_stamp_amount=agr.e_stamp_amount,
+        pg_name=pg_name,
+        pg_address=pg_address,
+        manager_name=mgr_name,
+        resident_name=res_name,
+        resident_phone=current_tenant.phone,
+        resident_email=current_tenant.email,
+        room_number=agr.room_number,
+        bed_number=agr.bed_number or "Bed A",
+        start_date=agr.start_date.strftime("%d %B %Y"),
+        end_date=agr.end_date.strftime("%d %B %Y"),
+        tenure_months=11,
+        monthly_rent=agr.monthly_rent,
+        security_deposit=agr.security_deposit,
+        maintenance_charges=agr.maintenance_charges,
+        lock_in_period_months=agr.lock_in_period_months,
+        notice_period_days=agr.notice_period_days,
+        utility_terms=agr.utility_terms,
+        house_rules=rules_list,
+        clauses=clauses,
+        manager_signed_at=agr.manager_signed_at.strftime("%d %B %Y, %I:%M %p") if agr.manager_signed_at else None,
+        manager_signatory_name=agr.manager_signatory_name,
+        resident_signed_at=agr.resident_signed_at.strftime("%d %B %Y, %I:%M %p") if agr.resident_signed_at else None,
+        resident_signatory_name=agr.resident_signatory_name,
+        resident_signature_ip=agr.resident_signature_ip,
+        digital_seal_hash=agr.digital_seal_hash,
+        is_fully_executed=(agr.status == "Fully Executed"),
+    )
+
+
+# ============================================================================
+# RESIDENT PORTAL: DOCUMENT VAULT
+# ============================================================================
+
+@router.get("/documents", response_model=List[TenantDocumentResponse])
+def list_tenant_documents(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident retrieves list of their verified or pending vault documents.
+    """
+    docs = (
+        db.query(TenantDocument)
+        .filter(TenantDocument.customer_id == current_tenant.id)
+        .order_by(TenantDocument.created_at.desc())
+        .all()
+    )
+    return [
+        TenantDocumentResponse(
+            id=d.id,
+            pg_id=d.pg_id,
+            customer_id=d.customer_id,
+            customer_name=current_tenant.name,
+            document_type=d.document_type,
+            document_title=d.document_title,
+            document_number=d.document_number,
+            file_url=d.file_url,
+            verification_status=d.verification_status,
+            verified_by=d.verified_by,
+            verified_at=d.verified_at,
+            rejection_reason=d.rejection_reason,
+            notes=d.notes,
+            created_at=d.created_at,
+            updated_at=d.updated_at,
+        )
+        for d in docs
+    ]
+
+
+@router.post("/documents", response_model=TenantDocumentResponse, status_code=status.HTTP_201_CREATED)
+def upload_tenant_document_resident(
+    doc_in: TenantDocumentCreate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident uploads a document to their vault.
+    """
+    now_utc = datetime.now(timezone.utc)
+    new_doc = TenantDocument(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        document_type=doc_in.document_type,
+        document_title=doc_in.document_title,
+        document_number=doc_in.document_number,
+        file_url=doc_in.file_url,
+        verification_status="Pending Verification",
+        notes=doc_in.notes,
+        created_at=now_utc,
+        updated_at=now_utc,
+    )
+    db.add(new_doc)
+    db.commit()
+    db.refresh(new_doc)
+
+    return TenantDocumentResponse(
+        id=new_doc.id,
+        pg_id=new_doc.pg_id,
+        customer_id=new_doc.customer_id,
+        customer_name=current_tenant.name,
+        document_type=new_doc.document_type,
+        document_title=new_doc.document_title,
+        document_number=new_doc.document_number,
+        file_url=new_doc.file_url,
+        verification_status=new_doc.verification_status,
+        verified_by=new_doc.verified_by,
+        verified_at=new_doc.verified_at,
+        rejection_reason=new_doc.rejection_reason,
+        notes=new_doc.notes,
+        created_at=new_doc.created_at,
+        updated_at=new_doc.updated_at,
+    )
+
 
 
 
