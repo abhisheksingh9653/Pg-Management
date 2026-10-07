@@ -143,6 +143,31 @@ const TenantPortal = {
         this.loadTenantUtilities();
       });
     }
+
+    // Room Cleaning / Housekeeping Form Submit
+    const bookCleaningForm = document.getElementById("tenantBookCleaningForm");
+    if (bookCleaningForm) {
+      bookCleaningForm.addEventListener("submit", (e) => this.handleBookCleaning(e));
+      const tcDateInput = document.getElementById("tcDate");
+      if (tcDateInput) {
+        tcDateInput.min = new Date().toISOString().split("T")[0];
+        tcDateInput.value = new Date().toISOString().split("T")[0];
+      }
+    }
+
+    // Cleaning Tab Activation Refresh
+    const cleaningTabBtn = document.getElementById("nav-tenant-cleaning-tab");
+    if (cleaningTabBtn) {
+      cleaningTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantHousekeeping();
+      });
+    }
+
+    // Rate Cleaning Form Submit
+    const rateCleaningForm = document.getElementById("rateCleaningForm");
+    if (rateCleaningForm) {
+      rateCleaningForm.addEventListener("submit", (e) => this.handleRateCleaning(e));
+    }
   },
 
   getToken() {
@@ -297,6 +322,7 @@ const TenantPortal = {
       this.loadMessData(),
       this.loadTenantVisitors(),
       this.loadTenantUtilities(),
+      this.loadTenantHousekeeping(),
     ]);
   },
 
@@ -1754,6 +1780,192 @@ const TenantPortal = {
           </tr>
         `;
       }
+    }
+  },
+
+  async loadTenantHousekeeping() {
+    const tableBody = document.getElementById("tenantCleaningHistoryBody");
+    if (tableBody) {
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm text-info me-2"></div> Loading cleaning requests...
+          </td>
+        </tr>
+      `;
+    }
+
+    try {
+      const items = await this.apiRequest("/tenant/housekeeping");
+      if (tableBody) {
+        if (!items || items.length === 0) {
+          tableBody.innerHTML = `
+            <tr>
+              <td colspan="6" class="text-center py-5 text-muted">
+                <i class="bi bi-stars fs-3 d-block mb-2 text-info opacity-50"></i>
+                No housekeeping requests yet. Book a cleaning using the form on the left.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tableBody.innerHTML = items.map(r => {
+          let statusBadge;
+          switch (r.status) {
+            case "Requested":
+              statusBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-hourglass-split me-1"></i>Requested</span>`;
+              break;
+            case "Assigned":
+              statusBadge = `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="bi bi-person-check me-1"></i>Assigned</span>`;
+              break;
+            case "In Progress":
+              statusBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-arrow-repeat me-1"></i>In Progress</span>`;
+              break;
+            case "Completed":
+              statusBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check2-circle me-1"></i>Completed</span>`;
+              break;
+            case "Cancelled":
+              statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-x-circle me-1"></i>Cancelled</span>`;
+              break;
+            default:
+              statusBadge = `<span class="badge bg-secondary-subtle text-secondary">${this.escapeHtml(r.status)}</span>`;
+          }
+
+          const assignedInfo = r.assigned_staff_id
+            ? `<div class="fw-semibold text-dark"><i class="bi bi-person-fill text-success me-1"></i>${this.escapeHtml(r.assigned_staff_name)}</div><small class="text-muted">${this.escapeHtml(r.assigned_staff_role || "Staff")}</small>`
+            : `<span class="badge bg-light text-muted border">Pending Allocation</span>`;
+
+          const ratingHtml = r.rating
+            ? `<div class="text-warning small">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-muted fw-normal" style="font-size:0.75rem;">(${r.rating}/5)</span></div>${r.feedback ? `<small class="text-muted d-block text-truncate" style="max-width:160px;" title="${this.escapeHtml(r.feedback)}">"${this.escapeHtml(r.feedback)}"</small>` : ""}`
+            : `<span class="text-muted small">-</span>`;
+
+          let actionBtn = "";
+          if (r.status === "Completed" && !r.rating) {
+            actionBtn = `
+              <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 py-1 shadow-sm" onclick="TenantPortal.openRateModal(${r.id})">
+                <i class="bi bi-star me-1"></i>Rate Service
+              </button>
+            `;
+          } else if (r.status === "Requested") {
+            actionBtn = `
+              <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1" onclick="TenantPortal.handleCancelCleaning(${r.id})">
+                <i class="bi bi-x me-1"></i>Cancel
+              </button>
+            `;
+          } else {
+            actionBtn = `<span class="text-muted small">None</span>`;
+          }
+
+          return `
+            <tr>
+              <td class="ps-3">
+                <div class="fw-bold text-dark">${this.escapeHtml(r.service_type)}</div>
+                <small class="text-muted"><i class="bi bi-clock me-1"></i>${this.escapeHtml(r.time_slot)}</small>
+              </td>
+              <td>
+                <div class="small fw-semibold text-dark">${this.escapeHtml(r.requested_date)}</div>
+                ${r.special_instructions ? `<small class="text-muted d-block text-truncate" style="max-width: 140px;" title="${this.escapeHtml(r.special_instructions)}">${this.escapeHtml(r.special_instructions)}</small>` : ""}
+              </td>
+              <td>${assignedInfo}</td>
+              <td>${statusBadge}</td>
+              <td>${ratingHtml}</td>
+              <td class="text-end pe-3">${actionBtn}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    } catch (err) {
+      console.error("[TenantPortal] Error loading housekeeping:", err);
+      if (tableBody) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-danger">
+              Failed to load cleaning history: ${this.escapeHtml(err.message)}
+            </td>
+          </tr>
+        `;
+      }
+    }
+  },
+
+  async handleBookCleaning(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSubmitTenantCleaning");
+    if (btn) btn.disabled = true;
+
+    try {
+      const payload = {
+        service_type: document.getElementById("tcServiceType").value,
+        requested_date: document.getElementById("tcDate").value,
+        time_slot: document.getElementById("tcTimeSlot").value,
+        special_instructions: document.getElementById("tcInstructions").value.trim() || null,
+      };
+
+      await this.apiRequest("/tenant/housekeeping/request", {
+        method: "POST",
+        body: payload,
+      });
+
+      this.showToast("Room cleaning service requested successfully!", "success");
+      const form = document.getElementById("tenantBookCleaningForm");
+      if (form) form.reset();
+      const tcDateInput = document.getElementById("tcDate");
+      if (tcDateInput) tcDateInput.value = new Date().toISOString().split("T")[0];
+
+      this.loadTenantHousekeeping();
+    } catch (err) {
+      this.showToast(err.message || "Failed to request cleaning service", "danger");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  openRateModal(requestId) {
+    document.getElementById("rate-task-id").value = requestId;
+    document.getElementById("rate-stars-select").value = "5";
+    document.getElementById("rate-feedback-input").value = "";
+    const modal = new bootstrap.Modal(document.getElementById("rateCleaningModal"));
+    modal.show();
+  },
+
+  async handleRateCleaning(e) {
+    e.preventDefault();
+    const id = document.getElementById("rate-task-id").value;
+    const rating = parseInt(document.getElementById("rate-stars-select").value);
+    const feedback = document.getElementById("rate-feedback-input").value.trim() || null;
+
+    try {
+      await this.apiRequest(`/tenant/housekeeping/${id}/review`, {
+        method: "POST",
+        body: { rating, feedback },
+      });
+
+      this.showToast("Thank you for your rating and feedback!", "success");
+      const modalEl = document.getElementById("rateCleaningModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+
+      this.loadTenantHousekeeping();
+    } catch (err) {
+      this.showToast(err.message || "Failed to submit rating", "danger");
+    }
+  },
+
+  async handleCancelCleaning(requestId) {
+    if (!confirm("Are you sure you want to cancel this room cleaning request?")) {
+      return;
+    }
+
+    try {
+      await this.apiRequest(`/tenant/housekeeping/${requestId}`, {
+        method: "DELETE",
+      });
+
+      this.showToast("Cleaning request cancelled successfully", "success");
+      this.loadTenantHousekeeping();
+    } catch (err) {
+      this.showToast(err.message || "Failed to cancel request", "danger");
     }
   },
 

@@ -283,6 +283,22 @@
             <span class="badge bg-danger rounded-pill ms-1 d-none" id="utilitiesNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2"
+            id="nav-staff-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-staff"
+            type="button"
+            role="tab"
+            aria-controls="nav-staff"
+            aria-selected="false"
+          >
+            <i class="bi bi-person-workspace fs-6 text-primary"></i>
+            <span>Staff & Housekeeping</span>
+            <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="staffTasksNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -2690,6 +2706,240 @@
             </table>
           </div>
         </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- TAB 14: Staff, Housekeeping & Service Task Roster Desk         -->
+      <!-- ============================================================== -->
+      <div
+        class="tab-pane fade"
+        id="nav-staff"
+        role="tabpanel"
+        aria-labelledby="nav-staff-tab"
+        tabindex="0"
+      >
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+          <div>
+            <h4 class="fw-bold text-dark mb-1" style="font-family: 'Outfit', sans-serif;">
+              <i class="bi bi-person-workspace text-primary me-2"></i>Staff, Housekeeping & Service Task Roster Desk
+            </h4>
+            <p class="text-muted small mb-0">
+              Manage on-duty staff, allocate resident room cleaning requests, monitor satisfaction ratings, and disburse monthly wages.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+              id="btnExportStaffCsv"
+            >
+              <i class="bi bi-file-earmark-spreadsheet me-1 text-success"></i>Export Roster (CSV)
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm rounded-pill px-3"
+              id="btnRefreshStaffDesk"
+            >
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2"
+              onclick="window.staffManager.openAddStaffModal()"
+            >
+              <i class="bi bi-person-plus-fill fs-6"></i>
+              <span class="fw-semibold">Add Staff Member</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Metric Ribbon Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-primary">
+              <span class="text-muted small fw-medium text-uppercase">Total Crew</span>
+              <div class="fs-4 fw-bold text-dark mt-1" id="stat-staff-total">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Registered staff</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-success">
+              <span class="text-muted small fw-medium text-uppercase">Active Staff</span>
+              <div class="fs-4 fw-bold text-success mt-1" id="stat-staff-active">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">On-duty associates</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-warning">
+              <span class="text-muted small fw-medium text-uppercase">Pending Tasks</span>
+              <div class="fs-4 fw-bold text-warning-emphasis mt-1" id="stat-staff-pending-tasks">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Cleaning queue</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-info">
+              <span class="text-muted small fw-medium text-uppercase">Done Today</span>
+              <div class="fs-4 fw-bold text-info mt-1" id="stat-staff-completed-today">0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Completed cleaning</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-warning-subtle">
+              <span class="text-muted small fw-medium text-uppercase">Avg Rating</span>
+              <div class="fs-4 fw-bold text-warning mt-1" id="stat-staff-avg-rating">5.0 ★</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Satisfaction score</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-white h-100 border-start border-4 border-dark">
+              <span class="text-muted small fw-medium text-uppercase">Month Wages</span>
+              <div class="fs-4 fw-bold text-dark mt-1" id="stat-staff-total-wages">₹0</div>
+              <small class="text-muted" style="font-size: 0.75rem;">Disbursed salaries</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 1: Staff Members Roster -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
+          <div class="card-header bg-white py-3 border-0 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Staff & Service Associate Roster</h6>
+            <div class="row g-2 align-items-center w-100 w-md-auto">
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="staff-pg-filter" style="min-width: 150px;">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="staff-role-filter">
+                  <option value="All">All Roles</option>
+                  <option value="Housekeeping">Housekeeping</option>
+                  <option value="Cook">Cook</option>
+                  <option value="Security Guard">Security Guard</option>
+                  <option value="Electrician">Electrician</option>
+                  <option value="Plumber">Plumber</option>
+                  <option value="Caretaker">Caretaker</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="staff-status-filter">
+                  <option value="All">All Statuses</option>
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <input type="text" class="form-control form-control-sm" id="staff-search-input" placeholder="Search staff name / phone..." />
+              </div>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                  <th class="ps-3">Staff Associate</th>
+                  <th>Role</th>
+                  <th>Assigned PG & Shift</th>
+                  <th>Monthly Salary</th>
+                  <th>Status</th>
+                  <th>Active Tasks</th>
+                  <th class="text-end pe-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staffRosterTableBody">
+                <!-- Loaded dynamically by staff.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Section 2: Housekeeping & Cleaning Queue -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
+          <div class="card-header bg-white py-3 border-0 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-stars text-warning me-2"></i>Resident Cleaning Requests & Housekeeping Task Queue</h6>
+            <div class="row g-2 align-items-center w-100 w-md-auto">
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="hk-pg-filter" style="min-width: 150px;">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="hk-status-filter">
+                  <option value="All">All Statuses</option>
+                  <option value="Requested">Requested (Pending)</option>
+                  <option value="Assigned">Assigned</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <select class="form-select form-select-sm" id="hk-service-filter">
+                  <option value="All">All Service Types</option>
+                  <option value="Room Cleaning">Room Cleaning</option>
+                  <option value="Deep Bathroom Clean">Deep Bathroom Clean</option>
+                  <option value="Bed Linen Change">Bed Linen Change</option>
+                  <option value="Dusting & Mopping">Dusting & Mopping</option>
+                  <option value="Trash Disposal">Trash Disposal</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-auto">
+                <input type="text" class="form-control form-control-sm" id="hk-search-input" placeholder="Search room / resident..." />
+              </div>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                  <th class="ps-3">Room & PG</th>
+                  <th>Service Type & Slot</th>
+                  <th>Resident</th>
+                  <th>Date & Instructions</th>
+                  <th>Assigned Staff</th>
+                  <th>Status</th>
+                  <th>Resident Rating</th>
+                  <th class="text-end pe-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="housekeepingTasksTableBody">
+                <!-- Loaded dynamically by staff.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Section 3: Staff Salary Disbursements Ledger -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
+          <div class="card-header bg-white py-3 border-0 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-wallet2 text-success me-2"></i>Staff Wage Disbursements & Monthly Salary Ledger</h6>
+            <div class="d-flex align-items-center gap-2">
+              <select class="form-select form-select-sm" id="staff-salary-month-filter" style="min-width: 170px;">
+                <option value="">All Payout Months</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                  <th class="ps-3">Staff Member</th>
+                  <th>Salary Month</th>
+                  <th>Amount Disbursed</th>
+                  <th>Payment Date</th>
+                  <th>Mode</th>
+                  <th>Reference / UTR</th>
+                  <th class="pe-3">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="staffSalariesTableBody">
+                <!-- Loaded dynamically by staff.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -6513,6 +6763,193 @@
     </div>
   </div>
 
+  <!-- 1. Add / Edit Staff Member Modal -->
+  <div class="modal fade" id="addStaffModal" tabindex="-1" aria-labelledby="addStaffModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="addStaffForm" autocomplete="off">
+          <input type="hidden" id="edit-staff-id" />
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title fw-bold" id="addStaffModalLabel">
+              <i class="bi bi-person-plus-fill me-2"></i>Add New Staff Member
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-7">
+                <label for="staff-name-input" class="form-label small fw-semibold">Staff Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="staff-name-input" placeholder="e.g. Sunita Devi" required minlength="2" />
+              </div>
+              <div class="col-md-5">
+                <label for="staff-phone-input" class="form-label small fw-semibold">Phone <span class="text-danger">*</span></label>
+                <input type="tel" class="form-control form-control-sm" id="staff-phone-input" placeholder="10 digits" required minlength="10" />
+              </div>
+              <div class="col-md-6">
+                <label for="staff-role-select" class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="staff-role-select" required>
+                  <option value="Housekeeping" selected>Housekeeping</option>
+                  <option value="Cook">Cook</option>
+                  <option value="Security Guard">Security Guard</option>
+                  <option value="Electrician">Electrician</option>
+                  <option value="Plumber">Plumber</option>
+                  <option value="Caretaker">Caretaker</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="staff-shift-input" class="form-label small fw-semibold">Shift Timings</label>
+                <input type="text" class="form-control form-control-sm" id="staff-shift-input" value="Morning (08:00 - 16:00)" />
+              </div>
+              <div class="col-md-6">
+                <label for="staff-salary-input" class="form-label small fw-semibold">Monthly Salary (₹) <span class="text-danger">*</span></label>
+                <input type="number" class="form-control form-control-sm" id="staff-salary-input" min="0" step="100" value="12000" required />
+              </div>
+              <div class="col-md-6">
+                <label for="staff-status-select" class="form-label small fw-semibold">Employment Status</label>
+                <select class="form-select form-select-sm" id="staff-status-select">
+                  <option value="active" selected>Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="staff-property-select" class="form-label small fw-semibold">Assigned Property</label>
+                <select class="form-select form-select-sm" id="staff-property-select">
+                  <option value="">Assign to All / General</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="staff-id-proof-input" class="form-label small fw-semibold">ID Proof / Aadhaar</label>
+                <input type="text" class="form-control form-control-sm" id="staff-id-proof-input" placeholder="e.g. AADHAAR-1234-5678" />
+              </div>
+              <div class="col-md-6">
+                <label for="staff-notes-input" class="form-label small fw-semibold">Notes</label>
+                <input type="text" class="form-control form-control-sm" id="staff-notes-input" placeholder="Floors or duties..." />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i>Save Staff Member
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Assign Housekeeping Staff Modal -->
+  <div class="modal fade" id="assignHousekeepingModal" tabindex="-1" aria-labelledby="assignHousekeepingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="assignHousekeepingForm" autocomplete="off">
+          <input type="hidden" id="assign-task-id" />
+          <div class="modal-header bg-info text-white">
+            <h6 class="modal-title fw-bold" id="assignHousekeepingModalLabel">
+              <i class="bi bi-person-check-fill me-2"></i>Assign Staff to Cleaning Task
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="bg-light p-3 rounded-3 mb-3 border">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="small text-muted">Room:</span>
+                <span class="small fw-bold text-dark" id="assign-task-room">-</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="small text-muted">Service Required:</span>
+                <span class="small fw-bold text-primary" id="assign-task-service">-</span>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="assign-staff-select" class="form-label small fw-semibold">Select Staff Associate <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" id="assign-staff-select" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-info btn-sm px-4 text-white fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i>Confirm Assignment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Record Staff Salary Disbursement Modal -->
+  <div class="modal fade" id="recordStaffSalaryModal" tabindex="-1" aria-labelledby="recordStaffSalaryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="recordStaffSalaryForm" autocomplete="off">
+          <input type="hidden" id="salary-staff-id" />
+          <div class="modal-header bg-success text-white">
+            <h6 class="modal-title fw-bold" id="recordStaffSalaryModalLabel">
+              <i class="bi bi-cash-stack me-2"></i>Record Staff Salary Disbursement
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="bg-light p-3 rounded-3 mb-3 border">
+              <div class="small text-muted mb-1">Disbursing wage for:</div>
+              <div class="fw-bold text-dark fs-6" id="salary-staff-name-display">-</div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="salary-month-input" class="form-label small fw-semibold">Salary Month <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm font-monospace" id="salary-month-input" required>
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="salary-amount-input" class="form-label small fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
+                <input type="number" class="form-control form-control-sm fw-bold text-success" id="salary-amount-input" min="1" step="50" required />
+              </div>
+              <div class="col-md-6">
+                <label for="salary-date-input" class="form-label small fw-semibold">Disbursement Date</label>
+                <input type="date" class="form-control form-control-sm" id="salary-date-input" />
+              </div>
+              <div class="col-md-6">
+                <label for="salary-mode-select" class="form-label small fw-semibold">Payment Mode</label>
+                <select class="form-select form-select-sm" id="salary-mode-select">
+                  <option value="UPI" selected>UPI (GPay / PhonePe / Paytm)</option>
+                  <option value="Bank Transfer">Bank Transfer (NEFT / IMPS)</option>
+                  <option value="Cash">Cash</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="salary-ref-input" class="form-label small fw-semibold">Transaction Reference / UTR</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="salary-ref-input" placeholder="e.g. NEFT20261001-99882" />
+              </div>
+              <div class="col-12">
+                <label for="salary-notes-input" class="form-label small fw-semibold">Remarks</label>
+                <input type="text" class="form-control form-control-sm" id="salary-notes-input" placeholder="e.g. October full month payout" />
+              </div>
+              <div class="col-12">
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" role="switch" id="salary-sync-expense-check" checked />
+                  <label class="form-check-label small fw-semibold text-dark" for="salary-sync-expense-check">
+                    <i class="bi bi-sync text-primary me-1"></i>Sync to Operational Expenses under "Salaries"
+                  </label>
+                </div>
+                <small class="text-muted d-block ms-4" style="font-size:0.75rem;">Automatically adds this payout to property expenses for P&L calculations.</small>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i>Confirm Disbursement
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -6534,6 +6971,7 @@
   <script src="js/mess.js"></script>
   <script src="js/visitors.js"></script>
   <script src="js/utilities.js"></script>
+  <script src="js/staff.js"></script>
   
   <script>
     // Enforce authentication gate

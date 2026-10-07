@@ -13,6 +13,7 @@ from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
+from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -398,6 +399,128 @@ def seed_utility_records(db: Session, admin_user: User, pg: PG, customers: list)
         db.commit()
 
 
+def seed_staff_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed realistic staff members, housekeeping requests, and salary disbursements."""
+    existing_staff = db.query(StaffMember).filter(StaffMember.pg_id == pg.id).count()
+    if existing_staff == 0 and len(customers) >= 2:
+        print(f"[SEED] Creating sample staff members and housekeeping roster for {pg.name}...")
+        today = date.today()
+        current_cycle = today.strftime("%Y-%m")
+        prev_cycle = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+
+        staff1 = StaffMember(
+            pg_id=pg.id,
+            name="Sunita Devi",
+            phone="9876541122",
+            role="Housekeeping",
+            shift_timings="Morning (08:00 - 16:00)",
+            monthly_salary=11500.0,
+            status="active",
+            joining_date=today - timedelta(days=120),
+            id_proof_number="AADHAAR-8839-2041",
+            notes="Lead housekeeper for floors 1 to 3.",
+        )
+        staff2 = StaffMember(
+            pg_id=pg.id,
+            name="Ramesh Kumar",
+            phone="9876541133",
+            role="Cook",
+            shift_timings="Split (06:00 - 11:00, 17:00 - 21:00)",
+            monthly_salary=16000.0,
+            status="active",
+            joining_date=today - timedelta(days=180),
+            id_proof_number="VOTER-ID-DL209384",
+            notes="Head cook specializing in North and South Indian menus.",
+        )
+        staff3 = StaffMember(
+            pg_id=pg.id,
+            name="Bahadur Singh",
+            phone="9876541144",
+            role="Security Guard",
+            shift_timings="Night (20:00 - 08:00)",
+            monthly_salary=13000.0,
+            status="active",
+            joining_date=today - timedelta(days=90),
+            id_proof_number="AADHAAR-9921-5541",
+            notes="Gatekeeper and visitor pass checker.",
+        )
+        staff4 = StaffMember(
+            pg_id=pg.id,
+            name="Shankar M.",
+            phone="9876541155",
+            role="Electrician",
+            shift_timings="General (10:00 - 18:00)",
+            monthly_salary=14000.0,
+            status="active",
+            joining_date=today - timedelta(days=60),
+            id_proof_number="AADHAAR-6622-1109",
+            notes="On-call maintenance technician.",
+        )
+        db.add_all([staff1, staff2, staff3, staff4])
+        db.flush()
+
+        # Seed sample housekeeping requests
+        c1 = next((c for c in customers if c.room_no == "101"), customers[0])
+        c2 = next((c for c in customers if c.room_no == "202"), customers[1])
+
+        # Request 1: Completed with 5-star rating
+        req1 = HousekeepingRequest(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            room_number=c1.room_no or "101",
+            service_type="Room Cleaning",
+            requested_date=today - timedelta(days=1),
+            time_slot="Morning (09:00 - 12:00)",
+            special_instructions="Please mop under the study desk and vacuum carpet.",
+            assigned_staff_id=staff1.id,
+            status="Completed",
+            completed_at=datetime.utcnow() - timedelta(days=1, hours=2),
+            completion_notes="Room swept, mopped, and desk sanitised.",
+            rating=5,
+            feedback="Prompt and very clean! Great work Sunita.",
+        )
+        # Request 2: In Progress
+        req2 = HousekeepingRequest(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            room_number=c2.room_no or "202",
+            service_type="Deep Bathroom Clean",
+            requested_date=today,
+            time_slot="Afternoon (12:00 - 15:00)",
+            special_instructions="Tiles descaling and tap polishing requested.",
+            assigned_staff_id=staff1.id,
+            status="In Progress",
+            completion_notes="Started at 1:15 PM.",
+        )
+        # Request 3: Requested (Pending assignment)
+        req3 = HousekeepingRequest(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            room_number=c1.room_no or "101",
+            service_type="Bed Linen Change",
+            requested_date=today + timedelta(days=1),
+            time_slot="Morning (09:00 - 12:00)",
+            special_instructions="Need fresh bedsheet and pillow covers.",
+            status="Requested",
+        )
+        db.add_all([req1, req2, req3])
+        db.flush()
+
+        # Seed sample salary disbursement for previous cycle
+        salary1 = StaffSalaryPayment(
+            staff_id=staff1.id,
+            pg_id=pg.id,
+            salary_month=prev_cycle,
+            amount=11500.0,
+            payment_date=today - timedelta(days=5),
+            payment_mode="Bank Transfer",
+            transaction_ref="NEFT/SAL/20261001/01",
+            notes="Previous month salary transferred via NEFT.",
+        )
+        db.add(salary1)
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -413,6 +536,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_mess_records(db, admin_user, pg1, customers)
             seed_visitor_records(db, admin_user, pg1, customers)
             seed_utility_records(db, admin_user, pg1, customers)
+            seed_staff_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]
@@ -1005,7 +1129,10 @@ def seed_sample_data(db: Session, admin_user: User):
         # Seed realistic Electricity Sub-Meter Readings & Roommate Splits
         seed_utility_records(db, admin_user, pg1, customers)
 
-    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, and utilities seeded successfully!")
+        # Seed realistic Staff, Housekeeping & Service Roster
+        seed_staff_records(db, admin_user, pg1, customers)
+
+    print("[SEED] Sample properties, residents, payments, complaints, expenses, rooms, communications, settlements, mess, visitors, utilities, and staff seeded successfully!")
 
 
 def run_seed(with_demo: bool = False):

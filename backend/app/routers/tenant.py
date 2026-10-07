@@ -18,8 +18,15 @@ from app.models.settlement import Settlement
 from app.models.mess import MessMenu, MealAttendance, MealLeave
 from app.models.visitor import VisitorPass, generate_pass_code
 from app.models.utility import ElectricityMeterReading, UtilityBillSplit
+from app.models.staff import HousekeepingRequest, StaffMember
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
+from app.schemas.staff import (
+    HousekeepingRequestCreate,
+    HousekeepingRequestReview,
+    HousekeepingRequestResponse,
+)
 from app.routers.utilities import serialize_split
+from app.routers.staff import serialize_request
 from app.schemas.settlement import (
     TenantNoticeToVacateRequest,
     SettlementResponse,
@@ -929,6 +936,113 @@ def get_tenant_utilities(
         current_cycle_total_bill=latest_bill,
         splits=[serialize_split(s) for s in splits],
     )
+
+
+# ============================================================================
+# RESIDENT HOUSEKEEPING & ROOM CLEANING DESK
+# ============================================================================
+
+@router.get("/housekeeping", response_model=List[HousekeepingRequestResponse])
+def get_tenant_housekeeping_history(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    List past and active room cleaning requests submitted by the logged-in resident.
+    """
+    requests = (
+        db.query(HousekeepingRequest)
+        .filter(HousekeepingRequest.customer_id == current_tenant.id)
+        .order_by(HousekeepingRequest.requested_date.desc(), HousekeepingRequest.id.desc())
+        .all()
+    )
+    return [serialize_request(r) for r in requests]
+
+
+@router.post("/housekeeping/request", response_model=HousekeepingRequestResponse, status_code=status.HTTP_201_CREATED)
+def tenant_request_housekeeping(
+    payload: HousekeepingRequestCreate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident requests a room cleaning or linen change slot.
+    """
+    req_date = payload.requested_date or date.today()
+    if req_date < date.today():
+        raise HTTPException(status_code=400, detail="Cannot request cleaning for past dates.")
+
+    req = HousekeepingRequest(
+        pg_id=current_tenant.pg_id,
+        customer_id=current_tenant.id,
+        room_number=current_tenant.room_no,
+        service_type=payload.service_type or "Room Cleaning",
+        requested_date=req_date,
+        time_slot=payload.time_slot or "Morning (09:00 - 12:00)",
+        special_instructions=payload.special_instructions,
+        status="Requested",
+        created_at=datetime.utcnow(),
+    )
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return serialize_request(req)
+
+
+@router.post("/housekeeping/{id}/review", response_model=HousekeepingRequestResponse)
+def tenant_review_housekeeping(
+    id: int,
+    payload: HousekeepingRequestReview,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident submits a 1-5 star rating and feedback for a completed cleaning task.
+    """
+    req = (
+        db.query(HousekeepingRequest)
+        .filter(HousekeepingRequest.id == id, HousekeepingRequest.customer_id == current_tenant.id)
+        .first()
+    )
+    if not req:
+        raise HTTPException(status_code=404, detail="Housekeeping task not found.")
+
+    if req.status != "Completed":
+        raise HTTPException(status_code=400, detail="Can only review completed cleaning tasks.")
+
+    req.rating = payload.rating
+    if payload.feedback:
+        req.feedback = payload.feedback.strip()
+
+    db.commit()
+    db.refresh(req)
+    return serialize_request(req)
+
+
+@router.delete("/housekeeping/{id}")
+def tenant_cancel_housekeeping(
+    id: int,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Resident cancels an unfulfilled cleaning request.
+    """
+    req = (
+        db.query(HousekeepingRequest)
+        .filter(HousekeepingRequest.id == id, HousekeepingRequest.customer_id == current_tenant.id)
+        .first()
+    )
+    if not req:
+        raise HTTPException(status_code=404, detail="Housekeeping task not found.")
+
+    if req.status in ("Completed", "Cancelled"):
+        raise HTTPException(status_code=400, detail="Cannot cancel a task that is already completed or cancelled.")
+
+    req.status = "Cancelled"
+    db.commit()
+    return {"message": "Cleaning request cancelled successfully."}
+
 
 
 

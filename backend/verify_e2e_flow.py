@@ -956,8 +956,130 @@ def main():
     assert status == 200, f"Delete meter reading failed: {del_reading}"
     print(f"  [PASS] Cleaned up Test Meter Reading #{reading_id} and splits successfully")
 
+    # 19. Staff Roster Desk, Resident Housekeeping Requests & Salary Disbursements
+    print("\n[STEP 19] Verifying Staff Roster Desk, Resident Housekeeping Requests & Salary Disbursements...")
+
+    # A. Fetch Staff & Housekeeping Desk Stats
+    status, staff_stats = request(f"{BACKEND_BASE}/staff/stats?pg_id={pg1_id}", headers=auth_headers)
+    assert status == 200, f"Staff stats failed: {staff_stats}"
+    assert "total_staff" in staff_stats
+    assert "active_staff" in staff_stats
+    assert "pending_housekeeping_requests" in staff_stats
+    assert "total_wages_this_month" in staff_stats
+    print(f"  [PASS] Staff Desk Stats -> Total Staff: {staff_stats.get('total_staff')}, Active: {staff_stats.get('active_staff')}, Pending Housekeeping Tasks: {staff_stats.get('pending_housekeeping_requests')}, Wages This Month: Rs.{staff_stats.get('total_wages_this_month', 0):,.2f}")
+
+    # B. Admin registers a new staff member
+    new_staff_payload = {
+        "pg_id": pg1_id,
+        "name": "Gopal Prasad",
+        "phone": "9876543299",
+        "role": "Electrician",
+        "shift_timings": "09:00 AM - 06:00 PM",
+        "monthly_salary": 12500.0,
+        "status": "Active",
+        "joining_date": str(date.today()),
+        "id_proof_number": "EP-998877",
+        "notes": "Maintenance electrician and handyman for PG 1",
+    }
+    status, created_staff = request(f"{BACKEND_BASE}/staff", method="POST", data=new_staff_payload, headers=auth_headers)
+    assert status == 201, f"Create staff member failed: {created_staff}"
+    staff_id = created_staff.get("id")
+    assert created_staff.get("name") == "Gopal Prasad"
+    assert created_staff.get("monthly_salary") == 12500.0
+    print(f"  [PASS] Registered Staff Member #{staff_id}: '{created_staff.get('name')}' ({created_staff.get('role')}) - Salary: Rs.{created_staff.get('monthly_salary'):,.2f}/mo")
+
+    # C. Resident Aarav requests a room cleaning service
+    cleaning_payload = {
+        "service_type": "Room Deep Cleaning",
+        "requested_date": str(date.today()),
+        "time_slot": "11:00 AM - 01:00 PM",
+        "special_instructions": "Please vacuum under the cot and clean the balcony windows",
+    }
+    status, booked_task = request(f"{BACKEND_BASE}/tenant/housekeeping/request", method="POST", data=cleaning_payload, headers=aarav_headers)
+    assert status == 201, f"Tenant book housekeeping failed: {booked_task}"
+    task_id = booked_task.get("id")
+    assert booked_task.get("service_type") == "Room Deep Cleaning"
+    assert booked_task.get("status") == "Requested"
+    print(f"  [PASS] Resident Booked Housekeeping Request #{task_id}: '{booked_task.get('service_type')}' on {booked_task.get('requested_date')} [{booked_task.get('time_slot')}]")
+
+    # D. Resident views active housekeeping requests
+    status, tenant_tasks = request(f"{BACKEND_BASE}/tenant/housekeeping", headers=aarav_headers)
+    assert status == 200, f"Tenant housekeeping fetch failed: {tenant_tasks}"
+    assert any(t.get("id") == task_id for t in tenant_tasks)
+    print(f"  [PASS] Resident Verified Cleaning History: Task #{task_id} present in resident portal")
+
+    # E. Admin assigns task to staff member
+    assign_payload = {
+        "assigned_staff_id": staff_id,
+        "status": "In Progress",
+    }
+    status, assigned_task = request(f"{BACKEND_BASE}/staff/housekeeping/requests/{task_id}/assign", method="PUT", data=assign_payload, headers=auth_headers)
+    assert status == 200, f"Assign housekeeping failed: {assigned_task}"
+    assert assigned_task.get("assigned_staff_id") == staff_id
+    assert assigned_task.get("status") == "In Progress"
+    print(f"  [PASS] Admin Assigned Housekeeping Task #{task_id} to Staff Member #{staff_id} ({assigned_task.get('assigned_staff_name')})")
+
+    # F. Admin marks task as Completed
+    status_payload = {
+        "status": "Completed",
+        "completion_notes": "Deep clean completed thoroughly and bathroom sanitised",
+    }
+    status, completed_task = request(f"{BACKEND_BASE}/staff/housekeeping/requests/{task_id}/status", method="PUT", data=status_payload, headers=auth_headers)
+    assert status == 200, f"Complete housekeeping task failed: {completed_task}"
+    assert completed_task.get("status") == "Completed"
+    assert completed_task.get("completion_notes") is not None
+    print(f"  [PASS] Admin Marked Housekeeping Task #{task_id} as 'Completed'")
+
+    # G. Resident rates & reviews the completed cleaning service (5 Stars)
+    review_payload = {
+        "rating": 5,
+        "feedback": "Outstanding service! Spotless room and arrived on time.",
+    }
+    status, reviewed_task = request(f"{BACKEND_BASE}/tenant/housekeeping/{task_id}/review", method="POST", data=review_payload, headers=aarav_headers)
+    assert status == 200, f"Review housekeeping task failed: {reviewed_task}"
+    assert reviewed_task.get("rating") == 5
+    assert reviewed_task.get("feedback") == "Outstanding service! Spotless room and arrived on time."
+    print(f"  [PASS] Resident Submitted 5-Star Review for Task #{task_id}: Rating={reviewed_task.get('rating')} Stars, Feedback='{reviewed_task.get('feedback')}'")
+
+    # H. Admin disburses salary payout to staff member with automated sync to Expenses
+    salary_payload = {
+        "staff_id": staff_id,
+        "pg_id": pg1_id,
+        "salary_month": current_cycle,
+        "amount": 12500.0,
+        "payment_date": str(date.today()),
+        "payment_mode": "Bank Transfer",
+        "transaction_ref": "NEFT/SAL/E2E-1234",
+        "notes": f"Full monthly salary for {current_cycle}",
+        "sync_to_expenses": True,
+    }
+    status, paid_salary = request(f"{BACKEND_BASE}/staff/salaries", method="POST", data=salary_payload, headers=auth_headers)
+    assert status == 201, f"Disburse salary payout failed: {paid_salary}"
+    sal_id = paid_salary.get("id")
+    assert paid_salary.get("amount") == 12500.0
+    assert paid_salary.get("staff_name") == "Gopal Prasad"
+    print(f"  [PASS] Disbursed Salary Payout #{sal_id}: Rs.{paid_salary.get('amount'):,.2f} for {paid_salary.get('salary_month')} (Auto-Synced to Ledger Expenses)")
+
+    # I. Admin verifies salary disbursement ledger for staff member
+    status, salary_list = request(f"{BACKEND_BASE}/staff/salaries?staff_id={staff_id}", headers=auth_headers)
+    assert status == 200, f"Salary list failed: {salary_list}"
+    assert any(s.get("id") == sal_id for s in salary_list)
+    print(f"  [PASS] Verified Salary Disbursements Ledger: Payment #{sal_id} recorded successfully")
+
+    # J. Export Staff Roster to CSV
+    status, csv_staff = request(f"{BACKEND_BASE}/staff/export?pg_id={pg1_id}", headers=auth_headers)
+    assert status == 200, f"Export staff failed"
+    print(f"  [PASS] Exported Staff & Payroll Roster CSV: Size={len(str(csv_staff))} bytes")
+
+    # K. Cleanup test task and staff member
+    status, del_task = request(f"{BACKEND_BASE}/staff/housekeeping/requests/{task_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete housekeeping task failed: {del_task}"
+    status, del_staff = request(f"{BACKEND_BASE}/staff/{staff_id}", method="DELETE", headers=auth_headers)
+    assert status == 200, f"Delete staff member failed: {del_staff}"
+    print(f"  [PASS] Cleaned up Test Housekeeping Task #{task_id} and Staff Member #{staff_id} successfully")
+
     print("\n" + "=" * 70)
-    print("ALL 18 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 19 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":
