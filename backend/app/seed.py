@@ -16,6 +16,7 @@ from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
+from app.models.onboarding import TenantOnboarding
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -772,6 +773,83 @@ def seed_parcel_records(db: Session, admin_user: User, pg: PG, customers: list):
         db.commit()
 
 
+def seed_onboarding_records(db: Session, admin_user: User, pg: PG, customers: list):
+    """Seed resident move-in onboarding records and Form-10 police verification submissions."""
+    existing = db.query(TenantOnboarding).filter(TenantOnboarding.pg_id == pg.id).count()
+    if existing == 0 and len(customers) >= 3:
+        print(f"[SEED] Creating resident move-in onboarding & police verification records for {pg.name}...")
+        today = date.today()
+        c1, c2, c3 = customers[0], customers[1], customers[2]
+
+        # 1. Aarav Sharma - Verified / Stamped
+        o1 = TenantOnboarding(
+            pg_id=pg.id,
+            customer_id=c1.id,
+            police_station_name="Koramangala Police Station (5th Block)",
+            police_verification_status="Verified / Stamped",
+            submission_date=today - timedelta(days=25),
+            verification_date=today - timedelta(days=18),
+            acknowledgment_number="KOR/PV/2026/09912",
+            permanent_address="#42, 3rd Cross, Civil Lines, Jaipur, Rajasthan - 302006",
+            father_or_guardian_name="Rajesh Sharma",
+            father_or_guardian_phone="9829012345",
+            occupation_type="Software Engineer",
+            workplace_or_college="Infosys Ltd, Electronic City",
+            work_id_or_student_id="INFY-89211",
+            id_document_verified=True,
+            police_form_generated=True,
+            checkin_checklist="Room keys handed over, AC remote provided, inventory signed off",
+            checkin_date=today - timedelta(days=25),
+            checkin_by="Property Manager Suresh",
+            notes="Police verification completed and stamped copy on file.",
+        )
+
+        # 2. Priya Patel - Submitted to Police
+        o2 = TenantOnboarding(
+            pg_id=pg.id,
+            customer_id=c2.id,
+            police_station_name="Koramangala Police Station (5th Block)",
+            police_verification_status="Submitted to Police",
+            submission_date=today - timedelta(days=4),
+            acknowledgment_number="KOR/PV/2026/10455",
+            permanent_address="Flat 402, Shivalik Heights, Navrangpura, Ahmedabad, Gujarat - 380009",
+            father_or_guardian_name="Kishore Patel",
+            father_or_guardian_phone="9898012345",
+            occupation_type="Financial Analyst",
+            workplace_or_college="Deloitte USI, Bellandur",
+            work_id_or_student_id="DEL-99014",
+            id_document_verified=True,
+            police_form_generated=True,
+            checkin_checklist="Keys given, sub-meter start reading 0.0 kWh logged",
+            checkin_date=today - timedelta(days=6),
+            checkin_by="Security Head Mohan",
+            notes="Form-10 submitted to local thana. Awaiting physical inspector stamp.",
+        )
+
+        # 3. Sneha Reddy - Pending Verification
+        o3 = TenantOnboarding(
+            pg_id=pg.id,
+            customer_id=c3.id,
+            police_station_name="Koramangala Police Station (5th Block)",
+            police_verification_status="Pending",
+            permanent_address="Door No. 12-4-55, Jubilee Hills, Hyderabad, Telangana - 500033",
+            father_or_guardian_name="Venkatesh Reddy",
+            father_or_guardian_phone="9849012345",
+            occupation_type="Corporate Employee",
+            workplace_or_college="Amazon Development Centre",
+            work_id_or_student_id="AMZ-77192",
+            id_document_verified=True,
+            police_form_generated=False,
+            checkin_checklist="Room inspection completed, keys handed over",
+            checkin_date=today - timedelta(days=12),
+            checkin_by="Operations Staff",
+            notes="Awaiting signature on printed Form-10 declaration.",
+        )
+
+        db.add_all([o1, o2, o3])
+        db.commit()
+
+
 def seed_sample_data(db: Session, admin_user: User):
     """Seed realistic properties, residents, and payment transactions for demo."""
     existing_pgs = db.query(PG).filter(PG.owner_id == admin_user.id).count()
@@ -790,6 +868,7 @@ def seed_sample_data(db: Session, admin_user: User):
             seed_staff_records(db, admin_user, pg1, customers)
             seed_asset_records(db, admin_user, pg1, customers)
             seed_parcel_records(db, admin_user, pg1, customers)
+            seed_onboarding_records(db, admin_user, pg1, customers)
             if len(customers) >= 3:
                 from app.routers.communications import build_whatsapp_url, generate_rent_reminder_text, generate_welcome_kit_text
                 c1, c2, c3 = customers[0], customers[1], customers[2]

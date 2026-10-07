@@ -1296,8 +1296,114 @@ def main():
     assert status == 200, f"Delete parcel failed: {del_parcel}"
     print(f"  [PASS] Cleaned up Test Parcel Record #{parcel_id} successfully")
 
+    # =========================================================================
+    # STEP 22: Resident Move-In Onboarding, Digital Police Verification (Form-10)
+    #          & Thana Compliance Desk End-to-End Flow
+    # =========================================================================
+    print("\n>>> STEP 22: Resident Move-In Onboarding & Digital Police Verification Desk")
+
+    # A. Admin queries onboarding stats ribbon
+    status, onboard_stats = request(f"{BACKEND_BASE}/onboarding/stats?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Fetch onboarding stats failed: {onboard_stats}"
+    assert "total_active_residents" in onboard_stats
+    assert "compliance_percentage" in onboard_stats
+    print(f"  [PASS] Onboarding Stats Ribbon: Active={onboard_stats.get('total_active_residents')}, Verified={onboard_stats.get('verified_count')}, Submitted={onboard_stats.get('submitted_count')}, Pending={onboard_stats.get('pending_verification')}, Compliance={onboard_stats.get('compliance_percentage')}%")
+
+    # B. Admin queries onboarding register (auto-sync ensures Aarav has a record)
+    status, onboard_records = request(f"{BACKEND_BASE}/onboarding?pg_id={aarav_pg_id}&search=Aarav", headers=auth_headers)
+    assert status == 200, f"Fetch onboarding register failed: {onboard_records}"
+    assert isinstance(onboard_records, list) and len(onboard_records) > 0, "Aarav Sharma's onboarding record not found"
+    aarav_onboard = next((r for r in onboard_records if r.get("customer_id") == aarav_customer_id), None)
+    assert aarav_onboard is not None, "Aarav Sharma's onboarding record missing from register"
+    onboard_id = aarav_onboard.get("id")
+    print(f"  [PASS] Auto-Synchronized Move-In Record #{onboard_id}: Resident='{aarav_onboard.get('customer_name')}', Status='{aarav_onboard.get('police_verification_status')}', Room={aarav_onboard.get('customer_room')}")
+
+    # C. Admin updates Thana jurisdiction, native address, and employer particulars
+    update_payload = {
+        "police_station_name": "Koramangala Police Station",
+        "permanent_address": "#104 Green Valley, Jaipur, Rajasthan - 302001",
+        "father_or_guardian_name": "Rajesh Sharma",
+        "father_or_guardian_phone": "9876599999",
+        "occupation_type": "Corporate Employee",
+        "workplace_or_college": "Infosys Electronic City",
+        "work_id_or_student_id": "INFY-77889",
+        "checkin_checklist": "Keys handed over; Biometric enrolled; Cupboard key given; Rules acknowledged",
+        "notes": "Verified KYC documents and employee ID badge."
+    }
+    status, updated_onboard = request(f"{BACKEND_BASE}/onboarding/{onboard_id}", method="PUT", data=update_payload, headers=auth_headers)
+    assert status == 200, f"Update onboarding record failed: {updated_onboard}"
+    assert updated_onboard.get("police_station_name") == "Koramangala Police Station"
+    assert updated_onboard.get("workplace_or_college") == "Infosys Electronic City"
+    print(f"  [PASS] Admin Updated Profile & Thana Jurisdiction: Thana='{updated_onboard.get('police_station_name')}', Workplace='{updated_onboard.get('workplace_or_college')}', ID='{updated_onboard.get('work_id_or_student_id')}'")
+
+    # D. Admin retrieves Form-10 Official Police Verification Sheet & verifies SHA-256 seal
+    status, form10 = request(f"{BACKEND_BASE}/onboarding/{onboard_id}/police-form", headers=auth_headers)
+    assert status == 200, f"Generate Form-10 failed: {form10}"
+    assert "digital_compliance_hash" in form10
+    assert len(form10.get("digital_compliance_hash")) == 16, f"Invalid SHA-256 hash stamp: {form10.get('digital_compliance_hash')}"
+    assert form10.get("resident_name") == aarav_profile.get("name")
+    assert form10.get("police_jurisdiction_thana") == "Koramangala Police Station"
+    print(f"  [PASS] Official Form-10 Police Verification Sheet: Generated with SHA-256 Seal '{form10.get('digital_compliance_hash')[:16]}...'")
+
+    # E. Admin updates status to 'Submitted to Police' with Acknowledgement Number
+    status_submit_payload = {
+        "police_verification_status": "Submitted to Police",
+        "acknowledgment_number": "KOR/PV/E2E-9910",
+        "notes": "Submitted physical dossier at Thana Beat Box 4."
+    }
+    status, sub_resp = request(f"{BACKEND_BASE}/onboarding/{onboard_id}/status", method="PUT", data=status_submit_payload, headers=auth_headers)
+    assert status == 200, f"Status update to submitted failed: {sub_resp}"
+    assert sub_resp.get("police_verification_status") == "Submitted to Police"
+    assert sub_resp.get("acknowledgment_number") == "KOR/PV/E2E-9910"
+    print(f"  [PASS] Status Transition -> 'Submitted to Police': Ack Ref='{sub_resp.get('acknowledgment_number')}'")
+
+    # F. Admin updates status to 'Verified / Stamped'
+    status_verify_payload = {
+        "police_verification_status": "Verified / Stamped",
+        "acknowledgment_number": "KOR/PV/E2E-9910",
+        "notes": "Constable verification complete and physical stamp received."
+    }
+    status, ver_resp = request(f"{BACKEND_BASE}/onboarding/{onboard_id}/status", method="PUT", data=status_verify_payload, headers=auth_headers)
+    assert status == 200, f"Status update to verified failed: {ver_resp}"
+    assert ver_resp.get("police_verification_status") == "Verified / Stamped"
+    print(f"  [PASS] Status Transition -> 'Verified / Stamped': Record Certified & Legally Compliant")
+
+    # G. Resident Portal: Aarav checks his onboarding profile & Form-10 declaration
+    status, tenant_onboard = request(f"{BACKEND_BASE}/tenant/onboarding", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch onboarding failed: {tenant_onboard}"
+    assert tenant_onboard.get("police_verification_status") == "Verified / Stamped"
+    assert tenant_onboard.get("police_station_name") == "Koramangala Police Station"
+    print(f"  [PASS] Resident Portal Verification Status: Aarav viewed certified status '{tenant_onboard.get('police_verification_status')}'")
+
+    # H. Resident Portal: Aarav updates his emergency contact phone
+    tenant_update_payload = {
+        "permanent_address": "#104 Green Valley, Jaipur, Rajasthan - 302001",
+        "father_or_guardian_name": "Rajesh Sharma",
+        "father_or_guardian_phone": "9876588888",
+        "workplace_or_college": "Infosys Electronic City",
+        "work_id_or_student_id": "INFY-77889"
+    }
+    status, tenant_up_resp = request(f"{BACKEND_BASE}/tenant/onboarding", method="PUT", data=tenant_update_payload, headers=aarav_headers)
+    assert status == 200, f"Tenant update onboarding failed: {tenant_up_resp}"
+    assert tenant_up_resp.get("father_or_guardian_phone") == "9876588888"
+    print(f"  [PASS] Resident Portal Profile Update: Aarav updated emergency contact to '{tenant_up_resp.get('father_or_guardian_phone')}'")
+
+    # I. Resident Portal: Aarav accesses his printable Form-10 Sheet
+    status, tenant_form10 = request(f"{BACKEND_BASE}/tenant/onboarding/police-form", headers=aarav_headers)
+    assert status == 200, f"Tenant fetch Form-10 failed: {tenant_form10}"
+    assert tenant_form10.get("verification_status") == "Verified / Stamped"
+    assert tenant_form10.get("father_or_guardian_phone") == "9876588888"
+    print(f"  [PASS] Resident Portal Form-10 Download: Verified printable intimation sheet retrieved")
+
+    # J. Admin Exports Police Verification Register CSV
+    status, csv_onboard = request(f"{BACKEND_BASE}/onboarding/export?pg_id={aarav_pg_id}", headers=auth_headers)
+    assert status == 200, f"Export onboarding CSV failed"
+    assert "Aarav Sharma" in str(csv_onboard)
+    assert "Koramangala Police Station" in str(csv_onboard)
+    print(f"  [PASS] Exported Police Verification Register CSV: Verified resident record in CSV export ({len(str(csv_onboard))} bytes)")
+
     print("\n" + "=" * 70)
-    print("ALL 21 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
+    print("ALL 22 END-TO-END VERIFICATION STEPS PASSED WITH 100% SUCCESS!")
     print("=" * 70)
 
 if __name__ == "__main__":

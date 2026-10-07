@@ -14,6 +14,7 @@ from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import StaffMember, HousekeepingRequest, StaffSalaryPayment
 from app.models.asset import PGAsset, AssetMaintenanceLog, AssetAuditItem
 from app.models.parcel import PGParcel
+from app.models.onboarding import TenantOnboarding
 
 __all__ = [
     "User",
@@ -39,5 +40,6 @@ __all__ = [
     "AssetMaintenanceLog",
     "AssetAuditItem",
     "PGParcel",
+    "TenantOnboarding",
 ]
 

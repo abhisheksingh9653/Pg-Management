@@ -331,6 +331,22 @@
             <span class="badge bg-danger rounded-pill ms-1 d-none" id="parcelsAwaitingNavBadge">0</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link d-flex align-items-center gap-2 py-2 px-3 fw-medium"
+            id="nav-onboarding-tab"
+            data-bs-toggle="pill"
+            data-bs-target="#nav-onboarding"
+            type="button"
+            role="tab"
+            aria-controls="nav-onboarding"
+            aria-selected="false"
+          >
+            <i class="bi bi-shield-check fs-6 text-primary"></i>
+            <span>Police Verification</span>
+            <span class="badge bg-danger rounded-pill ms-1 d-none" id="onboardingPendingNavBadge">0</span>
+          </button>
+        </li>
       </ul>
 
       <div class="d-flex align-items-center gap-2">
@@ -3367,6 +3383,207 @@
             </thead>
             <tbody id="parcelsTableBody">
               <!-- Loaded dynamically by parcels.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB PANE: Resident Onboarding & Police Verification Desk       -->
+    <!-- ============================================================== -->
+    <div class="tab-pane fade" id="nav-onboarding" role="tabpanel" aria-labelledby="nav-onboarding-tab" tabindex="0">
+      <!-- Section Header -->
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="fw-bold mb-0 text-dark">Resident Onboarding & Police Verification Register</h4>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">Legal Compliance</span>
+          </div>
+          <p class="text-muted small mb-0 mt-1">
+            Mandatory Form-10 police intimation, local Thana jurisdiction dispatch, check-in compliance & tenant identity audit.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" id="btnExportOnboardingCsv">
+            <i class="bi bi-file-earmark-arrow-down fs-6"></i>
+            <span>Export Register (CSV)</span>
+          </button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-3 border d-flex align-items-center gap-1" id="btnRefreshOnboarding">
+            <i class="bi bi-arrow-clockwise fs-6"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Metric Stats Ribbon -->
+      <div class="row g-3 mb-4">
+        <!-- Active Residents -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-primary" style="font-size: 0.7rem; letter-spacing: 0.5px;">Active Residents</span>
+                <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-people-fill fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-onboard-total">0</h3>
+                <span class="small text-muted ms-2">tenants</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Verified / Stamped -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-success" style="font-size: 0.7rem; letter-spacing: 0.5px;">Verified / Stamped</span>
+                <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-shield-fill-check fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-success mb-0" id="stat-onboard-verified">0</h3>
+                <span class="small text-muted ms-2">certified</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submitted to Thana -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-info" style="font-size: 0.7rem; letter-spacing: 0.5px;">Submitted / Ack'd</span>
+                <div class="rounded-circle bg-info-subtle text-info p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-clock-history fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-info mb-0" id="stat-onboard-submitted">0</h3>
+                <span class="small text-muted ms-2">in process</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pending Submission -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-warning" style="font-size: 0.7rem; letter-spacing: 0.5px;">Pending Submission</span>
+                <div class="rounded-circle bg-warning-subtle text-warning p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-hourglass-split fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-onboard-pending">0</h3>
+                <span class="small text-muted ms-2">unsubmitted</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overdue (>7 Days) -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-danger" style="font-size: 0.7rem; letter-spacing: 0.5px;">Overdue (>7 Days)</span>
+                <div class="rounded-circle bg-danger-subtle text-danger p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-shield-slash fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-danger mb-0" id="stat-onboard-overdue">0</h3>
+                <span class="small text-muted ms-2">critical</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compliance Rate -->
+        <div class="col-12 col-sm-6 col-xl">
+          <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden" style="background: linear-gradient(135deg, #fdf4ff 0%, #ffffff 100%);">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-uppercase fw-semibold text-dark" style="font-size: 0.7rem; letter-spacing: 0.5px;">Compliance %</span>
+                <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                  <i class="bi bi-award fs-6"></i>
+                </div>
+              </div>
+              <div class="d-flex align-items-baseline">
+                <h3 class="fw-bold text-dark mb-0" id="stat-onboard-compliance">0%</h3>
+                <span class="small text-muted ms-2">target 100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Search Toolbar -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+          <div class="row g-2 align-items-center">
+            <!-- Property Filter -->
+            <div class="col-12 col-md-3">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-building"></i></span>
+                <select class="form-select border-start-0" id="onboard-pg-filter">
+                  <option value="">All PG Properties</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="col-6 col-md-3">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-shield-check"></i></span>
+                <select class="form-select border-start-0" id="onboard-status-filter">
+                  <option value="All">All Verification Statuses</option>
+                  <option value="Pending Submission">Pending Submission</option>
+                  <option value="Submitted to Police">Submitted to Police</option>
+                  <option value="Verified / Stamped">Verified / Stamped</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="Exempted">Exempted</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div class="col-12 col-md-6">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control border-start-0" id="onboard-search-input" placeholder="Search resident, room, phone, thana, ack number..." />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Onboarding Table Card -->
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr class="small text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                <th class="ps-3">Resident & Room</th>
+                <th>KYC & Identification</th>
+                <th>Permanent Address & Guardian</th>
+                <th>Occupation / Workplace</th>
+                <th>Thana Jurisdiction</th>
+                <th>Verification Status</th>
+                <th class="pe-3 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="onboardingTableBody">
+              <!-- Loaded dynamically by onboarding.js -->
             </tbody>
           </table>
         </div>
@@ -8132,6 +8349,283 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODALS: Resident Move-In Onboarding & Police Verification Desk -->
+  <!-- ============================================================== -->
+
+  <!-- 1. Quick Police Verification Status Update Modal -->
+  <div class="modal fade" id="onboardStatusModal" tabindex="-1" aria-labelledby="onboardStatusModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="onboardStatusForm" autocomplete="off">
+          <div class="modal-header bg-success text-white">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-shield-check fs-5"></i>
+              <h5 class="modal-title fw-bold mb-0" id="onboardStatusModalLabel">Update Police Verification Status</h5>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div class="p-3 bg-light rounded-3 mb-3 border">
+              <div class="small text-muted mb-1">Resident KYC Profile:</div>
+              <div class="fw-bold text-dark fs-6" id="status-resident-name">-</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="status-select" class="form-label small fw-semibold">Police Verification Status <span class="text-danger">*</span></label>
+              <select class="form-select" id="status-select" required>
+                <option value="Pending Submission">Pending Submission (Initial Entry)</option>
+                <option value="Submitted to Police">Submitted to Police (Ack Awaited)</option>
+                <option value="Verified / Stamped">Verified / Stamped (Compliant)</option>
+                <option value="Rejected">Rejected / Objections Raised</option>
+                <option value="Exempted">Exempted</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="status-ack-input" class="form-label small fw-semibold">Police Acknowledgment / Token Ref Number</label>
+              <input type="text" class="form-control font-monospace" id="status-ack-input" placeholder="e.g. THN/PV/2026/8941" />
+              <div class="form-text small">Official diary entry number or digital e-Thana token receipt reference.</div>
+            </div>
+
+            <div class="mb-2">
+              <label for="status-notes-input" class="form-label small fw-semibold">Inspector Remarks / Office Notes</label>
+              <textarea class="form-control" id="status-notes-input" rows="2" placeholder="e.g. In-person stamp obtained from beat constable..."></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success d-flex align-items-center gap-2" id="statusSubmitBtn">
+              <i class="bi bi-check2-circle"></i>
+              <span>Save Status</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Official Form-10 Police Verification Sheet & Digital Seal Modal -->
+  <div class="modal fade" id="policeFormModal" tabindex="-1" aria-labelledby="policeFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-dark text-white">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-lock2-fill fs-5 text-warning"></i>
+            <div>
+              <h5 class="modal-title fw-bold mb-0" id="policeFormModalLabel">Form-10: Police Verification & Tenant Intimation</h5>
+              <div class="small text-white-50" style="font-size: 0.75rem;">Under State Police Act & Local Municipal PG Compliance Directives</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4" id="printablePoliceFormArea">
+          <div class="border rounded-4 p-4 bg-white shadow-sm position-relative">
+            <!-- Header Seal Banner -->
+            <div class="text-center border-bottom pb-3 mb-3">
+              <div class="badge bg-danger-subtle text-danger border border-danger mb-2 px-3 py-1 text-uppercase fw-bold" style="letter-spacing: 1px;">
+                Official Resident Intimation Form
+              </div>
+              <h4 class="fw-bold text-dark mb-1">TENANT & RESIDENT INFORMATION SHEET</h4>
+              <p class="text-muted small mb-0">For Submission to Jurisdiction Thana / Local Police Station</p>
+            </div>
+
+            <!-- Thana & Hash strip -->
+            <div class="row g-2 p-3 bg-light rounded-3 border mb-3 small">
+              <div class="col-md-6">
+                <span class="text-muted">Target Police Jurisdiction:</span>
+                <div class="fw-bold text-primary fs-6" id="form10-thana">-</div>
+              </div>
+              <div class="col-md-6 text-md-end">
+                <span class="text-muted">Digital Compliance Hash:</span>
+                <div class="font-monospace text-dark fw-bold" style="font-size: 0.75rem;" id="form10-hash">-</div>
+              </div>
+            </div>
+
+            <!-- Property & Resident Grid -->
+            <div class="row g-3 mb-3 small">
+              <div class="col-md-6">
+                <div class="p-3 border rounded-3 h-100 bg-white">
+                  <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-building me-2 text-primary"></i>PG Property Details</h6>
+                  <div class="mb-1"><span class="text-muted">Property Name:</span> <strong id="form10-pg-name" class="text-dark">-</strong></div>
+                  <div><span class="text-muted">Property Address:</span> <span id="form10-pg-address" class="text-dark">-</span></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 border rounded-3 h-100 bg-white">
+                  <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-person-badge me-2 text-primary"></i>Resident Particulars</h6>
+                  <div class="mb-1"><span class="text-muted">Resident Name:</span> <strong id="form10-resident-name" class="text-dark">-</strong></div>
+                  <div class="mb-1"><span class="text-muted">Phone Number:</span> <span id="form10-phone" class="font-monospace text-dark">-</span></div>
+                  <div class="mb-1"><span class="text-muted">Room & Bed:</span> <span id="form10-room" class="fw-semibold text-dark">-</span></div>
+                  <div><span class="text-muted">Date of Move-in:</span> <span id="form10-checkin" class="text-dark">-</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Permanent Address & ID Proof -->
+            <div class="row g-3 mb-3 small">
+              <div class="col-md-6">
+                <div class="p-3 border rounded-3 h-100 bg-white">
+                  <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-geo-alt me-2 text-danger"></i>Native / Permanent Residence</h6>
+                  <div class="mb-2" id="form10-perm-address">-</div>
+                  <div><span class="text-muted">Father / Guardian:</span> <span id="form10-guardian" class="fw-semibold text-dark">-</span></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 border rounded-3 h-100 bg-white">
+                  <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-briefcase me-2 text-info"></i>Occupation & Verification ID</h6>
+                  <div class="mb-1"><span class="text-muted">ID Proof:</span> <strong id="form10-id-proof" class="font-monospace text-dark">-</strong></div>
+                  <div class="mb-1"><span class="text-muted">Occupation:</span> <span id="form10-occupation" class="text-dark">-</span></div>
+                  <div><span class="text-muted">Company / College:</span> <span id="form10-workplace" class="text-dark">-</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Legal Declaration -->
+            <div class="p-3 bg-light rounded-3 border mb-3 small">
+              <h6 class="fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-secondary"></i>Statutory Declaration</h6>
+              <p class="text-muted mb-0 font-monospace" style="font-size: 0.8rem; line-height: 1.4;" id="form10-declaration">-</p>
+            </div>
+
+            <!-- Signatures Strip -->
+            <div class="row pt-4 mt-3 border-top small text-center text-muted">
+              <div class="col-4">
+                <div class="border-top border-dark pt-1 mx-3">Resident Signature</div>
+              </div>
+              <div class="col-4">
+                <div class="border-top border-dark pt-1 mx-3">PG Owner / Warden</div>
+              </div>
+              <div class="col-4">
+                <div class="border-top border-dark pt-1 mx-3">Police Station Seal</div>
+              </div>
+            </div>
+
+            <!-- Current Tracking Ribbon -->
+            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top bg-light p-2 rounded-3">
+              <div class="small">
+                <span class="text-muted">Current Verification Status:</span>
+                <span class="badge bg-primary ms-1" id="form10-status-badge">-</span>
+              </div>
+              <div class="small font-monospace fw-bold text-success" id="form10-ack-no">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light justify-content-between">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary d-flex align-items-center gap-2" onclick="window.print()">
+            <i class="bi bi-printer"></i>
+            <span>Print Form-10 Document</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Edit Onboarding Details & Room Checklist Modal -->
+  <div class="modal fade" id="editOnboardingModal" tabindex="-1" aria-labelledby="editOnboardingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <form id="editOnboardingForm" autocomplete="off">
+          <div class="modal-header bg-primary text-white">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-pencil-square fs-5"></i>
+              <h5 class="modal-title fw-bold mb-0" id="editOnboardingModalLabel">Edit Onboarding Profile & Verification</h5>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body p-4">
+            <div class="p-3 bg-light rounded-3 mb-3 border">
+              <div class="small text-muted">Editing Onboarding Record For:</div>
+              <div class="fw-bold text-dark fs-6" id="edit-onboard-name">-</div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="edit-onboard-station" class="form-label small fw-semibold">Local Thana / Police Station Jurisdiction</label>
+                <input type="text" class="form-control" id="edit-onboard-station" placeholder="e.g. Koramangala Police Station" />
+              </div>
+              <div class="col-md-6">
+                <label for="edit-onboard-status" class="form-label small fw-semibold">Verification Status</label>
+                <select class="form-select" id="edit-onboard-status">
+                  <option value="Pending Submission">Pending Submission</option>
+                  <option value="Submitted to Police">Submitted to Police</option>
+                  <option value="Verified / Stamped">Verified / Stamped</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="Exempted">Exempted</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-onboard-ack" class="form-label small fw-semibold">Acknowledgment / Ref Number</label>
+              <input type="text" class="form-control font-monospace" id="edit-onboard-ack" placeholder="e.g. ACK-2026-904" />
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-onboard-perm-address" class="form-label small fw-semibold">Native / Permanent Address</label>
+              <textarea class="form-control" id="edit-onboard-perm-address" rows="2" placeholder="House/Street, Village/City, District, State, PIN"></textarea>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="edit-onboard-guardian-name" class="form-label small fw-semibold">Father / Guardian Full Name</label>
+                <input type="text" class="form-control" id="edit-onboard-guardian-name" placeholder="Guardian name" />
+              </div>
+              <div class="col-md-6">
+                <label for="edit-onboard-guardian-phone" class="form-label small fw-semibold">Father / Guardian Phone</label>
+                <input type="tel" class="form-control" id="edit-onboard-guardian-phone" placeholder="Guardian 10-digit mobile" />
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label for="edit-onboard-occupation" class="form-label small fw-semibold">Occupation Type</label>
+                <select class="form-select" id="edit-onboard-occupation">
+                  <option value="Corporate Employee">Corporate Employee</option>
+                  <option value="Student">Student</option>
+                  <option value="Self Employed / Freelancer">Self Employed / Freelancer</option>
+                  <option value="Government / PSU">Government / PSU</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="edit-onboard-workplace" class="form-label small fw-semibold">Workplace / College Name</label>
+                <input type="text" class="form-control" id="edit-onboard-workplace" placeholder="Company or University" />
+              </div>
+              <div class="col-md-4">
+                <label for="edit-onboard-work-id" class="form-label small fw-semibold">Employee / Student ID</label>
+                <input type="text" class="form-control font-monospace" id="edit-onboard-work-id" placeholder="ID Card Number" />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-onboard-checklist" class="form-label small fw-semibold">Room Check-In Handover Checklist</label>
+              <textarea class="form-control font-monospace small" id="edit-onboard-checklist" rows="2" placeholder="Keys, biometric, cupboard key, bedding, inspection acknowledged"></textarea>
+            </div>
+
+            <div class="mb-2">
+              <label for="edit-onboard-notes" class="form-label small fw-semibold">Compliance / Background Notes</label>
+              <textarea class="form-control" id="edit-onboard-notes" rows="2" placeholder="Any additional remarks..."></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light justify-content-between">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="editOnboardSubmitBtn">
+              <i class="bi bi-save"></i>
+              <span>Save Record</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container-fixed"></div>
 
@@ -8156,6 +8650,7 @@
   <script src="js/staff.js"></script>
   <script src="js/assets.js"></script>
   <script src="js/parcels.js"></script>
+  <script src="js/onboarding.js"></script>
   
   <script>
     // Enforce authentication gate

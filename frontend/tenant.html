@@ -391,6 +391,22 @@
           <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantParcelsCountBadge">0</span>
         </button>
       </li>
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link d-flex align-items-center gap-2"
+          id="nav-tenant-onboarding-tab"
+          data-bs-toggle="pill"
+          data-bs-target="#nav-tenant-onboarding"
+          type="button"
+          role="tab"
+          aria-controls="nav-tenant-onboarding"
+          aria-selected="false"
+        >
+          <i class="bi bi-shield-check fs-6 text-primary"></i>
+          <span>Police Verification & KYC</span>
+          <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantOnboardingStatusBadge">Pending</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Tenant Tab Content Panes -->
@@ -1265,6 +1281,147 @@
           </div>
         </div>
       </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 12: POLICE VERIFICATION & RESIDENT ONBOARDING            -->
+      <!-- ============================================================ -->
+      <div class="tab-pane fade" id="nav-tenant-onboarding" role="tabpanel" aria-labelledby="nav-tenant-onboarding-tab" tabindex="0">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+              <i class="bi bi-shield-check text-primary"></i>
+              <span>Digital Police Verification & Move-In KYC</span>
+            </h5>
+            <p class="text-muted small mb-0">Form-10 Thana submission status, legal compliance seal, and move-in room handover records.</p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm" onclick="TenantPortal.openTenantPoliceForm()">
+              <i class="bi bi-printer"></i>
+              <span>Print Form-10 Sheet</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" onclick="TenantPortal.loadTenantOnboarding()">
+              <i class="bi bi-arrow-clockwise"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Verification Status Hero Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="card-body p-4">
+            <div class="row align-items-center g-3">
+              <div class="col-md-8">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 font-monospace text-uppercase" style="font-size: 0.75rem;">Official Compliance Record</span>
+                  <span id="tenantOnboardBadgeDisplay" class="badge bg-warning text-dark px-3 py-1 rounded-pill">Pending Submission</span>
+                </div>
+                <h4 class="fw-bold text-dark mb-1" id="tenantOnboardThanaDisplay">Local Thana Police Jurisdiction</h4>
+                <p class="text-muted small mb-3" id="tenantOnboardSubNote">Your details have been compiled for mandatory tenant intimation under the State Police Act.</p>
+                <div class="d-flex flex-wrap gap-3 small">
+                  <div><span class="text-muted">Digital Compliance Hash:</span> <code class="fw-bold text-dark" id="tenantOnboardHashDisplay">-</code></div>
+                  <div><span class="text-muted">Police Ack Number:</span> <strong class="text-success font-monospace" id="tenantOnboardAckDisplay">Pending</strong></div>
+                </div>
+              </div>
+              <div class="col-md-4 text-md-end">
+                <div class="p-3 bg-white rounded-3 shadow-sm border d-inline-block text-start w-100" style="max-width: 280px;">
+                  <div class="small text-muted mb-1"><i class="bi bi-calendar-check text-primary me-1"></i>Check-in Date:</div>
+                  <div class="fw-bold text-dark mb-2" id="tenantOnboardCheckinDisplay">-</div>
+                  <div class="small text-muted mb-1"><i class="bi bi-patch-check text-success me-1"></i>KYC Document:</div>
+                  <div class="fw-semibold text-dark small" id="tenantOnboardIdDisplay">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <!-- Permanent Address & Guardian Information Form -->
+          <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                  <i class="bi bi-person-lines-fill text-primary"></i>
+                  <span>Update Native & Guardian Details</span>
+                </h6>
+                <span class="badge bg-light text-muted border small">Editable by Resident</span>
+              </div>
+              <div class="card-body p-4">
+                <form id="tenantUpdateOnboardForm" onsubmit="TenantPortal.handleUpdateTenantOnboarding(event)">
+                  <div class="mb-3">
+                    <label for="tobPermanentAddress" class="form-label small fw-semibold">Native / Permanent Home Address <span class="text-danger">*</span></label>
+                    <textarea class="form-control rounded-3" id="tobPermanentAddress" rows="2" placeholder="House number, Street, City, District, State, PIN" required></textarea>
+                    <div class="form-text small">Required for official police verification records.</div>
+                  </div>
+
+                  <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                      <label for="tobGuardianName" class="form-label small fw-semibold">Father / Guardian Full Name</label>
+                      <input type="text" class="form-control rounded-3" id="tobGuardianName" placeholder="Guardian name" />
+                    </div>
+                    <div class="col-md-6">
+                      <label for="tobGuardianPhone" class="form-label small fw-semibold">Father / Guardian Mobile</label>
+                      <input type="tel" class="form-control rounded-3" id="tobGuardianPhone" placeholder="10-digit mobile" maxlength="15" />
+                    </div>
+                  </div>
+
+                  <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                      <label for="tobWorkplace" class="form-label small fw-semibold">Company / College Name</label>
+                      <input type="text" class="form-control rounded-3" id="tobWorkplace" placeholder="Workplace or Institute" />
+                    </div>
+                    <div class="col-md-6">
+                      <label for="tobWorkId" class="form-label small fw-semibold">Employee / Student ID</label>
+                      <input type="text" class="form-control font-monospace rounded-3" id="tobWorkId" placeholder="ID Number" />
+                    </div>
+                  </div>
+
+                  <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2 shadow-sm" id="btnSaveTenantOnboard">
+                      <i class="bi bi-check2-circle"></i>
+                      <span>Save & Update Form-10</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Room Check-In Checklist & Amenities Handover -->
+          <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                  <i class="bi bi-clipboard2-check text-success"></i>
+                  <span>Room Check-In Handover Checklist</span>
+                </h6>
+              </div>
+              <div class="card-body p-4">
+                <div class="p-3 bg-light rounded-3 mb-3 border">
+                  <div class="small fw-bold text-dark mb-1">Items Handed Over at Move-In:</div>
+                  <div class="small font-monospace text-muted" id="tenantChecklistDisplay">
+                    Loading handover checklist...
+                  </div>
+                </div>
+
+                <div class="alert alert-info py-2 px-3 small border-0 mb-3 d-flex align-items-center gap-2">
+                  <i class="bi bi-shield-check fs-5 text-primary"></i>
+                  <div>
+                    Your Form-10 legal intimation is securely verified with SHA-256 digital tamper authentication.
+                  </div>
+                </div>
+
+                <div class="d-grid">
+                  <button type="button" class="btn btn-outline-dark btn-sm rounded-pill py-2 d-flex align-items-center justify-content-center gap-2" onclick="TenantPortal.openTenantPoliceForm()">
+                    <i class="bi bi-file-earmark-lock2"></i>
+                    <span>View Form-10 Declaration</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -1763,6 +1920,27 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  <!-- Tenant Form-10 Print Preview Modal -->
+  <div class="modal fade" id="tenantPoliceFormModal" tabindex="-1" aria-labelledby="tenantPoliceFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header bg-dark text-white rounded-top-4">
+          <h6 class="modal-title fw-bold" id="tenantPoliceFormModalLabel">
+            <i class="bi bi-shield-lock-fill text-warning me-2"></i>Official Form-10 Police Verification Declaration
+          </h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4" id="tenantPrintablePoliceForm">
+          <!-- Populated by TenantPortal.openTenantPoliceForm() -->
+        </div>
+        <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print / Save PDF
+          </button>
+        </div>
       </div>
     </div>
   </div>

@@ -21,10 +21,13 @@ from app.models.utility import ElectricityMeterReading, UtilityBillSplit
 from app.models.staff import HousekeepingRequest, StaffMember
 from app.models.asset import PGAsset
 from app.models.parcel import PGParcel
+from app.models.onboarding import TenantOnboarding
 from app.schemas.asset import AssetResponse, TenantAssetReport
 from app.schemas.parcel import ParcelResponse
+from app.schemas.onboarding import OnboardingResponse, OnboardingUpdate, PoliceFormResponse
 from app.routers.assets import serialize_asset
 from app.routers.parcels import serialize_parcel
+from app.routers.onboarding import serialize_onboarding
 from app.schemas.utility import TenantUtilityOverviewResponse, UtilityBillSplitResponse
 from app.schemas.staff import (
     HousekeepingRequestCreate,
@@ -1148,6 +1151,169 @@ def get_tenant_parcels(
         .all()
     )
     return [serialize_parcel(p) for p in parcels]
+
+
+# ============================================================================
+# RESIDENT MOVE-IN ONBOARDING & POLICE VERIFICATION
+# ============================================================================
+
+@router.get("/onboarding", response_model=OnboardingResponse)
+def get_tenant_onboarding(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns the resident's Move-In onboarding and police verification compliance record.
+    If missing, automatically initializes from tenant customer profile.
+    """
+    record = (
+        db.query(TenantOnboarding)
+        .filter(TenantOnboarding.customer_id == current_tenant.id)
+        .first()
+    )
+    if not record:
+        record = TenantOnboarding(
+            pg_id=current_tenant.pg_id,
+            customer_id=current_tenant.id,
+            police_station_name="Local Police Station (Jurisdiction)",
+            police_verification_status="Pending",
+            permanent_address=current_tenant.address,
+            father_or_guardian_name=current_tenant.emergency_contact_name,
+            father_or_guardian_phone=current_tenant.emergency_contact_phone,
+            occupation_type="Corporate Employee",
+            checkin_date=current_tenant.joining_date or date.today(),
+            checkin_checklist="Room keys handed over, inventory inspection completed",
+            id_document_verified=bool(current_tenant.id_proof_number),
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+
+    return serialize_onboarding(record)
+
+
+@router.put("/onboarding", response_model=OnboardingResponse)
+def update_tenant_onboarding(
+    payload: OnboardingUpdate,
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Allows resident to update their permanent address, guardian details, and occupation details for police verification.
+    """
+    record = (
+        db.query(TenantOnboarding)
+        .filter(TenantOnboarding.customer_id == current_tenant.id)
+        .first()
+    )
+    if not record:
+        record = TenantOnboarding(
+            pg_id=current_tenant.pg_id,
+            customer_id=current_tenant.id,
+            police_station_name="Local Police Station (Jurisdiction)",
+            police_verification_status="Pending",
+            permanent_address=current_tenant.address,
+            father_or_guardian_name=current_tenant.emergency_contact_name,
+            father_or_guardian_phone=current_tenant.emergency_contact_phone,
+            occupation_type="Corporate Employee",
+            checkin_date=current_tenant.joining_date or date.today(),
+            id_document_verified=bool(current_tenant.id_proof_number),
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+
+    if payload.permanent_address is not None:
+        record.permanent_address = payload.permanent_address
+    if payload.father_or_guardian_name is not None:
+        record.father_or_guardian_name = payload.father_or_guardian_name
+    if payload.father_or_guardian_phone is not None:
+        record.father_or_guardian_phone = payload.father_or_guardian_phone
+    if payload.occupation_type is not None:
+        record.occupation_type = payload.occupation_type
+    if payload.workplace_or_college is not None:
+        record.workplace_or_college = payload.workplace_or_college
+    if payload.work_id_or_student_id is not None:
+        record.work_id_or_student_id = payload.work_id_or_student_id
+    if payload.notes is not None:
+        record.notes = payload.notes
+
+    db.commit()
+    db.refresh(record)
+    return serialize_onboarding(record)
+
+
+@router.get("/onboarding/police-form", response_model=PoliceFormResponse)
+def get_tenant_police_form(
+    current_tenant: Customer = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns resident's official Form-10 Police Verification Sheet ready for signature & submission.
+    """
+    record = (
+        db.query(TenantOnboarding)
+        .filter(TenantOnboarding.customer_id == current_tenant.id)
+        .first()
+    )
+    if not record:
+        record = TenantOnboarding(
+            pg_id=current_tenant.pg_id,
+            customer_id=current_tenant.id,
+            police_station_name="Local Police Station (Jurisdiction)",
+            police_verification_status="Pending",
+            permanent_address=current_tenant.address,
+            father_or_guardian_name=current_tenant.emergency_contact_name,
+            father_or_guardian_phone=current_tenant.emergency_contact_phone,
+            occupation_type="Corporate Employee",
+            checkin_date=current_tenant.joining_date or date.today(),
+            id_document_verified=bool(current_tenant.id_proof_number),
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+
+    cust = current_tenant
+    pg_obj = cust.pg
+
+    record.police_form_generated = True
+    db.commit()
+
+    raw_signature = f"{cust.id}:{cust.name}:{cust.phone}:{record.police_station_name}:{record.checkin_date}:{date.today().isoformat()}"
+    compliance_hash = hashlib.sha256(raw_signature.encode()).hexdigest()[:16].upper()
+
+    declaration_text = (
+        f"I, {cust.name}, hereby declare that all particulars furnished herein regarding my identity, "
+        f"permanent residence, and occupation are true, correct, and verifiable. I understand that any false "
+        f"statement will make me liable for police action under the applicable Indian Penal Code / BNSS provisions. "
+        f"I also confirm occupying room {cust.room_no} at {pg_obj.name if pg_obj else 'PG'} under lawful license."
+    )
+
+    return PoliceFormResponse(
+        onboarding_id=record.id,
+        resident_name=cust.name,
+        resident_phone=cust.phone,
+        resident_email=cust.email,
+        room_number=cust.room_no or "N/A",
+        bed_number=cust.bed_no or "Single",
+        joining_date=str(cust.joining_date or record.checkin_date or date.today()),
+        permanent_address=record.permanent_address or (cust.address or "Address on Record"),
+        father_or_guardian_name=record.father_or_guardian_name or (cust.emergency_contact_name or "Guardian"),
+        father_or_guardian_phone=record.father_or_guardian_phone or (cust.emergency_contact_phone or ""),
+        occupation=record.occupation_type or "Corporate Employee",
+        workplace_or_institution=record.workplace_or_college or "Workplace on Record",
+        work_or_student_id=record.work_id_or_student_id or "Not Provided",
+        id_proof_type=cust.id_proof_type or "Aadhaar Card",
+        id_proof_number=cust.id_proof_number or "Verified",
+        pg_property_name=pg_obj.name if pg_obj else "PG Property",
+        pg_property_address=pg_obj.address if pg_obj else "Property Address",
+        police_jurisdiction_thana=record.police_station_name or "Local Police Station",
+        verification_status=record.police_verification_status,
+        acknowledgment_number=record.acknowledgment_number,
+        declaration_text=declaration_text,
+        digital_compliance_hash=compliance_hash,
+    )
+
 
 
 

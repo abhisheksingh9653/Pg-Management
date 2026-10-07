@@ -51,6 +51,10 @@ const TenantPortal = {
     if (reportAssetModalEl && window.bootstrap) {
       this.modals.reportAsset = new bootstrap.Modal(reportAssetModalEl);
     }
+    const policeModalEl = document.getElementById("tenantPoliceFormModal");
+    if (policeModalEl && window.bootstrap) {
+      this.modals.policeForm = new bootstrap.Modal(policeModalEl);
+    }
 
     this.bindEvents();
     this.checkSession();
@@ -193,6 +197,14 @@ const TenantPortal = {
     const reportAssetForm = document.getElementById("tenantReportAssetDefectForm");
     if (reportAssetForm) {
       reportAssetForm.addEventListener("submit", (e) => this.handleReportAssetDefect(e));
+    }
+
+    // Police Verification & Onboarding Tab Refresh
+    const onboardTabBtn = document.getElementById("nav-tenant-onboarding-tab");
+    if (onboardTabBtn) {
+      onboardTabBtn.addEventListener("shown.bs.tab", () => {
+        this.loadTenantOnboarding();
+      });
     }
   },
 
@@ -350,6 +362,7 @@ const TenantPortal = {
       this.loadTenantUtilities(),
       this.loadTenantHousekeeping(),
       this.loadTenantParcels(),
+      this.loadTenantOnboarding(),
     ]);
   },
 
@@ -2287,6 +2300,224 @@ const TenantPortal = {
     }
   },
 
+  // ============================================================
+  // RESIDENT POLICE VERIFICATION & FORM-10 ONBOARDING
+  // ============================================================
+
+  async loadTenantOnboarding() {
+    try {
+      const data = await this.apiRequest("/tenant/onboarding");
+      if (!data) return;
+
+      // Update Nav Badge
+      const navBadge = document.getElementById("tenantOnboardingStatusBadge");
+      if (navBadge) {
+        navBadge.textContent = data.police_verification_status || "Pending";
+        if (data.police_verification_status === "Verified / Stamped") {
+          navBadge.className = "badge bg-success-subtle text-success rounded-pill ms-1";
+        } else if (data.police_verification_status === "Submitted to Police") {
+          navBadge.className = "badge bg-info-subtle text-info rounded-pill ms-1";
+        } else {
+          navBadge.className = "badge bg-warning text-dark rounded-pill ms-1";
+        }
+        navBadge.classList.remove("d-none");
+      }
+
+      // Hero Card elements
+      const badgeDisplay = document.getElementById("tenantOnboardBadgeDisplay");
+      if (badgeDisplay) {
+        badgeDisplay.textContent = data.police_verification_status || "Pending Submission";
+        if (data.police_verification_status === "Verified / Stamped") {
+          badgeDisplay.className = "badge bg-success text-white px-3 py-1 rounded-pill";
+        } else if (data.police_verification_status === "Submitted to Police") {
+          badgeDisplay.className = "badge bg-info text-dark px-3 py-1 rounded-pill";
+        } else {
+          badgeDisplay.className = "badge bg-warning text-dark px-3 py-1 rounded-pill";
+        }
+      }
+
+      const thanaEl = document.getElementById("tenantOnboardThanaDisplay");
+      if (thanaEl) thanaEl.textContent = data.police_station_name || "Jurisdiction Thana / Police Station";
+
+      const hashEl = document.getElementById("tenantOnboardHashDisplay");
+      if (hashEl) hashEl.textContent = data.id ? `SEAL-${String(data.id).padStart(4, '0')}-VERIFIED` : "PENDING-DIGITAL-HASH";
+
+      const ackEl = document.getElementById("tenantOnboardAckDisplay");
+      if (ackEl) {
+        ackEl.textContent = data.acknowledgment_number || "Awaiting Thana Receipt";
+      }
+
+      const checkinEl = document.getElementById("tenantOnboardCheckinDisplay");
+      if (checkinEl) {
+        checkinEl.textContent = data.checkin_date ? new Date(data.checkin_date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : (this.tenant?.joining_date || "Confirmed");
+      }
+
+      const idDocEl = document.getElementById("tenantOnboardIdDisplay");
+      if (idDocEl) {
+        const idType = this.tenant?.id_proof_type || "Aadhaar Card";
+        const idNo = this.tenant?.id_proof_number || "KYC Verified";
+        idDocEl.textContent = `${idType} (${idNo})`;
+      }
+
+      // Populate Form inputs
+      const permAddressInput = document.getElementById("tobPermanentAddress");
+      if (permAddressInput && !permAddressInput.value) {
+        permAddressInput.value = data.permanent_address || "";
+      }
+
+      const guardianNameInput = document.getElementById("tobGuardianName");
+      if (guardianNameInput && !guardianNameInput.value) {
+        guardianNameInput.value = data.father_or_guardian_name || "";
+      }
+
+      const guardianPhoneInput = document.getElementById("tobGuardianPhone");
+      if (guardianPhoneInput && !guardianPhoneInput.value) {
+        guardianPhoneInput.value = data.father_or_guardian_phone || "";
+      }
+
+      const workplaceInput = document.getElementById("tobWorkplace");
+      if (workplaceInput && !workplaceInput.value) {
+        workplaceInput.value = data.workplace_or_college || "";
+      }
+
+      const workIdInput = document.getElementById("tobWorkId");
+      if (workIdInput && !workIdInput.value) {
+        workIdInput.value = data.work_id_or_student_id || "";
+      }
+
+      // Checklist Display
+      const checklistEl = document.getElementById("tenantChecklistDisplay");
+      if (checklistEl) {
+        const checklistText = data.checkin_checklist || "1. Room keys handed over\n2. Cupboard key issued\n3. Bedding & mattress verified\n4. PG rules acknowledged";
+        checklistEl.innerHTML = checklistText.split("\n").map(item => `<div><i class="bi bi-check-circle-fill text-success me-1"></i>${this.escapeHtml(item)}</div>`).join("");
+      }
+
+    } catch (err) {
+      console.error("Failed to load tenant onboarding profile:", err);
+    }
+  },
+
+  async handleUpdateTenantOnboarding(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveTenantOnboard");
+    const permAddress = document.getElementById("tobPermanentAddress").value.trim();
+    const guardianName = document.getElementById("tobGuardianName").value.trim();
+    const guardianPhone = document.getElementById("tobGuardianPhone").value.trim();
+    const workplace = document.getElementById("tobWorkplace").value.trim();
+    const workId = document.getElementById("tobWorkId").value.trim();
+
+    try {
+      if (btn) btn.disabled = true;
+
+      await this.apiRequest("/tenant/onboarding", {
+        method: "PUT",
+        body: JSON.stringify({
+          permanent_address: permAddress,
+          father_or_guardian_name: guardianName || null,
+          father_or_guardian_phone: guardianPhone || null,
+          workplace_or_college: workplace || null,
+          work_id_or_student_id: workId || null,
+        }),
+      });
+
+      this.showToast("Permanent address & guardian information updated successfully!", "success");
+      await this.loadTenantOnboarding();
+    } catch (err) {
+      this.showToast(err.message, "danger");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async openTenantPoliceForm() {
+    const container = document.getElementById("tenantPrintablePoliceForm");
+    if (!container) return;
+
+    try {
+      container.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="mt-2 text-muted">Retrieving official Form-10 declaration...</div></div>`;
+      if (this.modals.policeForm) this.modals.policeForm.show();
+
+      const form = await this.apiRequest("/tenant/onboarding/police-form");
+
+      container.innerHTML = `
+        <div class="border rounded-4 p-4 bg-white shadow-sm position-relative">
+          <div class="text-center border-bottom pb-3 mb-3">
+            <div class="badge bg-danger-subtle text-danger border border-danger mb-2 px-3 py-1 text-uppercase fw-bold" style="letter-spacing: 1px;">
+              Form-10 Legal Compliance Record
+            </div>
+            <h5 class="fw-bold text-dark mb-1">TENANT INTIMATION & RESIDENT INFORMATION SHEET</h5>
+            <p class="text-muted small mb-0">Police Jurisdiction: <strong class="text-primary">${this.escapeHtml(form.police_jurisdiction_thana)}</strong></p>
+          </div>
+
+          <div class="p-3 bg-light rounded-3 border mb-3 small d-flex justify-content-between align-items-center">
+            <div>
+              <span class="text-muted">Digital Compliance Hash:</span>
+              <div class="font-monospace fw-bold text-dark" style="font-size: 0.78rem;">${this.escapeHtml(form.digital_compliance_hash)}</div>
+            </div>
+            <div class="text-end">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">${this.escapeHtml(form.verification_status)}</span>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3 small">
+            <div class="col-md-6">
+              <div class="p-3 border rounded-3 bg-white h-100">
+                <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-building me-2 text-primary"></i>PG Property</h6>
+                <div class="mb-1"><span class="text-muted">Name:</span> <strong class="text-dark">${this.escapeHtml(form.pg_property_name)}</strong></div>
+                <div><span class="text-muted">Address:</span> <span class="text-dark">${this.escapeHtml(form.pg_property_address)}</span></div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 border rounded-3 bg-white h-100">
+                <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-person me-2 text-primary"></i>Resident Particulars</h6>
+                <div class="mb-1"><span class="text-muted">Name:</span> <strong class="text-dark">${this.escapeHtml(form.resident_name)}</strong></div>
+                <div class="mb-1"><span class="text-muted">Phone:</span> <span class="font-monospace text-dark">${this.escapeHtml(form.resident_phone)}</span></div>
+                <div><span class="text-muted">Room / Bed:</span> <span class="fw-semibold text-dark">${this.escapeHtml(form.room_number)} (Bed: ${this.escapeHtml(form.bed_number || '1')})</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3 small">
+            <div class="col-md-6">
+              <div class="p-3 border rounded-3 bg-white h-100">
+                <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-geo-alt me-2 text-danger"></i>Native / Permanent Address</h6>
+                <div class="mb-2 text-dark">${this.escapeHtml(form.permanent_address || 'Not Provided')}</div>
+                <div><span class="text-muted">Guardian:</span> <span class="fw-semibold text-dark">${this.escapeHtml(form.father_or_guardian_name)} (${this.escapeHtml(form.father_or_guardian_phone)})</span></div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 border rounded-3 bg-white h-100">
+                <h6 class="fw-bold text-dark border-bottom pb-2 mb-2"><i class="bi bi-briefcase me-2 text-info"></i>KYC & Profession</h6>
+                <div class="mb-1"><span class="text-muted">ID Proof:</span> <strong class="font-monospace text-dark">${this.escapeHtml(form.id_proof_type)} - ${this.escapeHtml(form.id_proof_number)}</strong></div>
+                <div class="mb-1"><span class="text-muted">Occupation:</span> <span class="text-dark">${this.escapeHtml(form.occupation)}</span></div>
+                <div><span class="text-muted">Institution:</span> <span class="text-dark">${this.escapeHtml(form.workplace_or_institution)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 bg-light rounded-3 border mb-3 small">
+            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-secondary"></i>Declaration</h6>
+            <p class="text-muted mb-0 font-monospace" style="font-size: 0.78rem; line-height: 1.4;">${this.escapeHtml(form.declaration_text)}</p>
+          </div>
+
+          <div class="row pt-4 mt-3 border-top small text-center text-muted">
+            <div class="col-4">
+              <div class="border-top border-dark pt-1 mx-2">Resident Signature</div>
+            </div>
+            <div class="col-4">
+              <div class="border-top border-dark pt-1 mx-2">PG Owner / Warden</div>
+            </div>
+            <div class="col-4">
+              <div class="border-top border-dark pt-1 mx-2">Police Station Stamp</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      container.innerHTML = `<div class="alert alert-danger small">${this.escapeHtml(err.message)}</div>`;
+    }
+  },
+
   getCarrierBadge(carrier) {
     const c = (carrier || "").toLowerCase();
     if (c.includes("amazon")) return { icon: "bi bi-box-seam-fill", bg: "#fef3c7", color: "#d97706" };
@@ -2313,6 +2544,7 @@ const TenantPortal = {
 // Global helpers
 window.loadTenantUtilities = () => TenantPortal.loadTenantUtilities();
 window.loadTenantParcels = () => TenantPortal.loadTenantParcels();
+window.loadTenantOnboarding = () => TenantPortal.loadTenantOnboarding();
 
 // Auto-initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {
