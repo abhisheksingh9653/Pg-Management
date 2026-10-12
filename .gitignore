@@ -7,17 +7,32 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.pytest_cache/
+.pytest_cache/
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 
 # Environment variables & secrets
-backend/.env
 .env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
 
-# Uploaded documents and customer files (Section 7)
+# Uploaded documents and customer files
 backend/uploads/
 uploads/
+
+# Logs & temp files
+*.log
+*.tmp
+*.bak
+.coverage
+htmlcov/
 
 # IDE and OS
 .vscode/
@@ -25,4 +40,6 @@ uploads/
 *.swp
 *.swo
 Thumbs.db
+desktop.ini
 .DS_Store
+
