@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
@@ -109,7 +109,7 @@ def create_notice(
         priority=payload.priority.strip(),
         is_pinned=payload.is_pinned,
         expires_at=payload.expires_at,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db.add(notice)
     db.commit()

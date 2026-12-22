@@ -55,14 +55,52 @@ def test_tenant_portal_full_workflow(client, auth_headers):
     assert me_data["room_no"] == "302"
     assert me_data["pg_name"] == "Orchid Residency PG"
 
-    # 5. Tenant Dues Check
+    # 5. Tenant Dues Check (before payment)
     dues_res = client.get("/api/tenant/dues", headers=tenant_headers)
     assert dues_res.status_code == 200
     dues_data = dues_res.json()
     assert dues_data["monthly_rent"] == 9000.0
     assert dues_data["balance_due"] == 9000.0
-    assert dues_data["status"] == "unpaid"
+    assert dues_data["status"] in ("pending", "overdue")
     assert "upi_id" in dues_data
+
+    # 5b. Owner records partial payment; tenant sees accurate remaining balance and receipt
+    cur_month = date.today().strftime("%Y-%m")
+    pay_res = client.post(
+        "/api/payments",
+        json={
+            "customer_id": customer_id,
+            "amount_paid": 4000.0,
+            "billing_month": cur_month,
+            "payment_date": str(date.today()),
+            "payment_mode": "UPI",
+        },
+        headers=auth_headers,
+    )
+    assert pay_res.status_code == 201
+    pay_id = pay_res.json()["id"]
+
+    dues_after = client.get("/api/tenant/dues", headers=tenant_headers).json()
+    assert dues_after["amount_paid"] == 4000.0
+    assert dues_after["balance_due"] == 5000.0
+    assert dues_after["status"] == "partial"
+
+    receipt_res = client.get(f"/api/tenant/payments/{pay_id}/receipt", headers=tenant_headers)
+    assert receipt_res.status_code == 200
+    assert receipt_res.json()["balance_due"] == 5000.0
+
+    # 5c. Tenant token must NOT access owner admin endpoints
+    owner_blocked = client.get("/api/customers", headers=tenant_headers)
+    assert owner_blocked.status_code == 403
+
+    # 5d. Tenant login requires PIN
+    no_pin = client.post("/api/tenant/login", json={"phone": "9811223344"})
+    assert no_pin.status_code == 422
+
+    # 5e. Tenant room endpoint works
+    room_res = client.get("/api/tenant/room", headers=tenant_headers)
+    assert room_res.status_code == 200
+    assert room_res.json()["room_no"] == "302"
 
     # 6. Tenant Lodges a Maintenance Ticket
     complaint_res = client.post(

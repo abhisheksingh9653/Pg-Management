@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
@@ -80,7 +80,11 @@ def list_complaints(
         query = query.filter(Complaint.pg_id == pg_id)
 
     if status_filter and status_filter.strip():
-        query = query.filter(func.lower(Complaint.status) == status_filter.strip().lower())
+        st_lower = status_filter.strip().lower()
+        if st_lower in ("pending", "open"):
+            query = query.filter(func.lower(Complaint.status).in_(["open", "pending"]))
+        else:
+            query = query.filter(func.lower(Complaint.status) == st_lower)
 
     if priority_filter and priority_filter.strip():
         query = query.filter(func.lower(Complaint.priority) == priority_filter.strip().lower())
@@ -128,7 +132,7 @@ def get_complaint_stats(
     all_complaints = query.all()
 
     total = len(all_complaints)
-    open_count = sum(1 for c in all_complaints if c.status.lower() == "open")
+    open_count = sum(1 for c in all_complaints if c.status.lower() in ("open", "pending"))
     in_prog = sum(1 for c in all_complaints if c.status.lower() == "in progress")
     resolved = sum(1 for c in all_complaints if c.status.lower() == "resolved")
     urgent = sum(1 for c in all_complaints if c.priority.lower() == "urgent" and c.status.lower() != "resolved")
@@ -177,7 +181,7 @@ def create_complaint(
         priority=payload.priority.strip(),
         status="Open",
         description=payload.description.strip() if payload.description else None,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db.add(complaint)
     db.commit()
@@ -226,7 +230,7 @@ def update_complaint(
         new_status = payload.status.strip()
         complaint.status = new_status
         if new_status.lower() == "resolved" and not complaint.resolved_at:
-            complaint.resolved_at = datetime.utcnow()
+            complaint.resolved_at = datetime.now(timezone.utc)
         elif new_status.lower() != "resolved":
             complaint.resolved_at = None
 

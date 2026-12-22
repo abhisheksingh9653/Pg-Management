@@ -1,7 +1,6 @@
 import os
-import shutil
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_
@@ -13,6 +12,7 @@ from app.models.customer import Customer
 from app.models.pg import PG
 from app.models.user import User
 from app.schemas.customer import (
+    CustomerCheckoutRequest,
     CustomerCreate,
     CustomerResponse,
     CustomerStatsResponse,
@@ -20,11 +20,45 @@ from app.schemas.customer import (
 )
 from app.utils.deps import get_current_user
 
-router = APIRouter(prefix="/customers", tags=["Customers"])
+router = APIRouter(prefix="/customers", tags=["Tenants"])
+
+
+def normalize_bed(bed_no: Optional[str]) -> str:
+    """Normalize bed labels so 'Bed-B', 'Bed B', and 'bedb' compare equal."""
+    if not bed_no:
+        return ""
+    return bed_no.strip().lower().replace(" ", "").replace("-", "")
+
+
+def ensure_bed_available(
+    pg_id: int,
+    room_no: str,
+    bed_no: Optional[str],
+    db: Session,
+    exclude_customer_id: Optional[int] = None,
+):
+    """Prevent duplicate active bed allocation inside the same PG & room."""
+    norm_bed = normalize_bed(bed_no)
+    if not norm_bed:
+        return
+
+    query = db.query(Customer).filter(
+        Customer.pg_id == pg_id,
+        func.lower(Customer.room_no) == room_no.strip().lower(),
+        Customer.status == "active",
+    )
+    if exclude_customer_id is not None:
+        query = query.filter(Customer.id != exclude_customer_id)
+
+    for existing in query.all():
+        if normalize_bed(existing.bed_no) == norm_bed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Room {room_no} ({bed_no}) is already occupied by {existing.name}. Please choose another bed.",
+            )
 
 
 def get_user_customer(customer_id: int, user_id: int, db: Session) -> Customer:
-    """Helper to fetch a customer verifying that the owning PG belongs to the current user."""
     customer = (
         db.query(Customer)
         .join(PG, Customer.pg_id == PG.id)
@@ -34,13 +68,12 @@ def get_user_customer(customer_id: int, user_id: int, db: Session) -> Customer:
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Customer not found or unauthorized.",
+            detail="Tenant not found.",
         )
     return customer
 
 
 def to_customer_response(customer: Customer, pg_name: Optional[str] = None) -> CustomerResponse:
-    """Helper to construct CustomerResponse with pg_name populated."""
     return CustomerResponse(
         id=customer.id,
         pg_id=customer.pg_id,
@@ -69,16 +102,12 @@ def to_customer_response(customer: Customer, pg_name: Optional[str] = None) -> C
 
 @router.get("", response_model=List[CustomerResponse])
 def list_customers(
-    pg_id: Optional[int] = Query(None, description="Filter customers by PG property ID"),
-    status_filter: Optional[str] = Query(None, alias="status", description="Filter by status ('active'/'vacated')"),
-    search: Optional[str] = Query(None, description="Search by name, phone, or room number"),
+    pg_id: Optional[int] = Query(None, description="Filter by PG ID"),
+    status_filter: Optional[str] = Query(None, alias="status", description="Filter by status (active/vacated)"),
+    search: Optional[str] = Query(None, description="Search by name, phone, room, or bed"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    List all customers across all PGs owned by the logged-in user.
-    Supports filtering by PG ID, active/vacated status, and keyword search.
-    """
     query = (
         db.query(Customer, PG.name.label("pg_name"))
         .join(PG, Customer.pg_id == PG.id)
@@ -113,13 +142,10 @@ def list_customers(
 
 @router.get("/stats", response_model=CustomerStatsResponse)
 def get_customer_stats(
-    pg_id: Optional[int] = Query(None, description="Optional PG ID to calculate stats for a single PG"),
+    pg_id: Optional[int] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Aggregates metrics: total customers, active count, vacated count, active rent roll, and deposits.
-    """
     base_query = (
         db.query(Customer)
         .join(PG, Customer.pg_id == PG.id)
@@ -129,19 +155,14 @@ def get_customer_stats(
         base_query = base_query.filter(Customer.pg_id == pg_id)
 
     all_custs = base_query.all()
-
-    total = len(all_custs)
-    active = sum(1 for c in all_custs if c.status == "active")
-    vacated = sum(1 for c in all_custs if c.status == "vacated")
-    total_rent = sum(c.monthly_rent for c in all_custs if c.status == "active")
-    total_deposit = sum(c.security_deposit for c in all_custs if c.status == "active")
+    active_custs = [c for c in all_custs if c.status == "active"]
 
     return CustomerStatsResponse(
-        total_customers=total,
-        active_customers=active,
-        vacated_customers=vacated,
-        total_monthly_rent=round(total_rent, 2),
-        total_deposit_held=round(total_deposit, 2),
+        total_customers=len(all_custs),
+        active_customers=len(active_custs),
+        vacated_customers=sum(1 for c in all_custs if c.status == "vacated"),
+        total_monthly_rent=round(sum(c.monthly_rent for c in active_custs), 2),
+        total_deposit_held=round(sum(c.security_deposit for c in active_custs), 2),
     )
 
 
@@ -151,24 +172,27 @@ def create_customer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Register a new customer/resident into a PG property owned by the user.
-    """
-    # Verify that the specified PG exists and belongs to the logged-in user
     pg = db.query(PG).filter(PG.id == customer_data.pg_id, PG.owner_id == current_user.id).first()
     if not pg:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"PG property with ID {customer_data.pg_id} not found in your account.",
+            detail="PG property not found.",
         )
+
+    cleaned_status = customer_data.status.strip().lower()
+    cleaned_room = customer_data.room_no.strip()
+    cleaned_bed = customer_data.bed_no.strip() if customer_data.bed_no else None
+
+    if cleaned_status == "active":
+        ensure_bed_available(customer_data.pg_id, cleaned_room, cleaned_bed, db)
 
     new_customer = Customer(
         pg_id=customer_data.pg_id,
         name=customer_data.name.strip(),
         phone=customer_data.phone.strip(),
         email=str(customer_data.email).strip().lower() if customer_data.email else None,
-        room_no=customer_data.room_no.strip(),
-        bed_no=customer_data.bed_no.strip() if customer_data.bed_no else None,
+        room_no=cleaned_room,
+        bed_no=cleaned_bed,
         joining_date=customer_data.joining_date,
         leaving_date=customer_data.leaving_date,
         monthly_rent=customer_data.monthly_rent,
@@ -178,14 +202,13 @@ def create_customer(
         emergency_contact_name=customer_data.emergency_contact_name.strip() if customer_data.emergency_contact_name else None,
         emergency_contact_phone=customer_data.emergency_contact_phone.strip() if customer_data.emergency_contact_phone else None,
         address=customer_data.address.strip() if customer_data.address else None,
-        status=customer_data.status.strip().lower(),
+        status=cleaned_status,
         notes=customer_data.notes.strip() if customer_data.notes else None,
     )
 
     db.add(new_customer)
     db.commit()
     db.refresh(new_customer)
-
     return to_customer_response(new_customer, pg.name)
 
 
@@ -195,11 +218,7 @@ def get_customer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Retrieve full details for a specific customer.
-    """
-    customer = get_user_customer(customer_id, current_user.id, db)
-    return to_customer_response(customer)
+    return to_customer_response(get_user_customer(customer_id, current_user.id, db))
 
 
 @router.put("/{customer_id}", response_model=CustomerResponse)
@@ -209,12 +228,21 @@ def update_customer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Update resident information.
-    """
     customer = get_user_customer(customer_id, current_user.id, db)
-
     update_dict = customer_update.model_dump(exclude_unset=True)
+
+    next_room = update_dict.get("room_no", customer.room_no)
+    next_bed = update_dict.get("bed_no", customer.bed_no)
+    next_status = update_dict.get("status", customer.status)
+
+    if next_status and next_status.strip().lower() == "active":
+        ensure_bed_available(
+            customer.pg_id,
+            next_room.strip() if next_room else customer.room_no,
+            next_bed.strip() if isinstance(next_bed, str) else next_bed,
+            db,
+            exclude_customer_id=customer.id,
+        )
 
     for field, value in update_dict.items():
         if value is not None and isinstance(value, str):
@@ -223,28 +251,70 @@ def update_customer(
 
     db.commit()
     db.refresh(customer)
-
     return to_customer_response(customer)
+
+
+@router.post("/{customer_id}/checkout")
+def checkout_customer(
+    customer_id: int,
+    payload: CustomerCheckoutRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Simple tenant checkout with deposit settlement calculation."""
+    customer = get_user_customer(customer_id, current_user.id, db)
+    checkout_date = payload.leaving_date or date.today()
+    deposit = round(float(customer.security_deposit or 0.0), 2)
+    deductions = round(float(payload.deductions or 0.0), 2)
+    net_refund = round(max(0.0, deposit - deductions), 2)
+    extra_due = round(max(0.0, deductions - deposit), 2)
+
+    customer.status = "vacated"
+    customer.leaving_date = checkout_date
+
+    summary = (
+        f"[Checkout {checkout_date.isoformat()}] Deposit: Rs {deposit:.2f} | "
+        f"Deductions: Rs {deductions:.2f} | Net Refund: Rs {net_refund:.2f} ({payload.refund_mode})"
+    )
+    if payload.refund_reference and payload.refund_reference.strip():
+        summary += f" Ref: {payload.refund_reference.strip()}"
+    if payload.deduction_notes and payload.deduction_notes.strip():
+        summary += f" | Reason: {payload.deduction_notes.strip()}"
+    if extra_due > 0:
+        summary += f" | Balance Payable by Tenant: Rs {extra_due:.2f}"
+
+    customer.notes = f"{customer.notes}\n{summary}" if customer.notes else summary
+    db.commit()
+    db.refresh(customer)
+
+    return {
+        "message": f"{customer.name} checked out successfully.",
+        "customer": to_customer_response(customer),
+        "settlement": {
+            "leaving_date": checkout_date.isoformat(),
+            "security_deposit": deposit,
+            "deductions": deductions,
+            "net_refund": net_refund,
+            "extra_due": extra_due,
+            "refund_mode": payload.refund_mode,
+            "refund_reference": payload.refund_reference,
+        },
+    }
 
 
 @router.post("/{customer_id}/vacate", response_model=CustomerResponse)
 def vacate_customer(
     customer_id: int,
-    leaving_date: Optional[date] = Query(None, description="Check-out / leaving date"),
+    leaving_date: Optional[date] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Marks a customer as 'vacated' and stamps the leaving date.
-    """
+    """Mark a tenant as checked out (vacated)."""
     customer = get_user_customer(customer_id, current_user.id, db)
-
     customer.status = "vacated"
     customer.leaving_date = leaving_date or date.today()
-
     db.commit()
     db.refresh(customer)
-
     return to_customer_response(customer)
 
 
@@ -255,31 +325,9 @@ def delete_customer(
     db: Session = Depends(get_db),
 ):
     customer = get_user_customer(customer_id, current_user.id, db)
-
-    # Clean up any child or related records in SQLite to prevent orphan constraint issues
-    try:
-        from app.models.tenant_onboarding import TenantOnboarding
-        db.query(TenantOnboarding).filter(TenantOnboarding.customer_id == customer_id).delete(synchronize_session=False)
-    except Exception:
-        pass
-
-    try:
-        from app.models.agreement import RentalAgreement, TenantDocument
-        db.query(RentalAgreement).filter(RentalAgreement.customer_id == customer_id).delete(synchronize_session=False)
-        db.query(TenantDocument).filter(TenantDocument.customer_id == customer_id).delete(synchronize_session=False)
-    except Exception:
-        pass
-
-    try:
-        from app.models.inquiry import Inquiry
-        db.query(Inquiry).filter(Inquiry.converted_customer_id == customer_id).update({Inquiry.converted_customer_id: None}, synchronize_session=False)
-    except Exception:
-        pass
-
     db.delete(customer)
     db.commit()
-
-    return {"message": "Customer record deleted successfully"}
+    return {"message": "Tenant record deleted successfully"}
 
 
 @router.post("/{customer_id}/upload-document")
@@ -289,13 +337,8 @@ def upload_customer_document(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Upload an ID document (Aadhaar, PAN, Passport, Photo) for a customer.
-    Enforces file size limit (5MB) and supported formats (PDF, JPG, PNG).
-    """
     customer = get_user_customer(customer_id, current_user.id, db)
 
-    # Validate file extension
     ext = os.path.splitext(file.filename or "")[1].lower()
     allowed_extensions = {".pdf", ".jpg", ".jpeg", ".png", ".webp"}
     if ext not in allowed_extensions:
@@ -304,18 +347,14 @@ def upload_customer_document(
             detail=f"Unsupported file format '{ext}'. Allowed: {', '.join(allowed_extensions)}",
         )
 
-    # Ensure uploads directory exists
     upload_dir = os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
         settings.UPLOAD_DIR,
     )
     os.makedirs(upload_dir, exist_ok=True)
 
-    # Unique filename
     clean_id = f"cust_{customer.id}_{uuid.uuid4().hex[:8]}{ext}"
     target_path = os.path.join(upload_dir, clean_id)
-
-    # Stream file to disk checking max size
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
     size_count = 0
 
@@ -342,7 +381,6 @@ def upload_customer_document(
             detail=f"File upload error: {str(e)}",
         )
 
-    # Remove previous document if any
     if customer.id_proof_document:
         prev_file = os.path.join(upload_dir, customer.id_proof_document)
         if os.path.exists(prev_file):
@@ -351,13 +389,12 @@ def upload_customer_document(
             except Exception:
                 pass
 
-    # Save to customer model
     customer.id_proof_document = clean_id
     db.commit()
     db.refresh(customer)
 
     return {
-        "message": "Document uploaded successfully",
+        "message": "ID proof uploaded successfully",
         "filename": clean_id,
         "url": f"/uploads/{clean_id}",
     }

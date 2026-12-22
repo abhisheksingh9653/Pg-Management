@@ -244,7 +244,7 @@ def delete_pg(
     if customer_count > 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot delete PG. Remove or inactivate customers first.",
+            detail="Cannot delete PG while tenant records exist in this property.",
         )
 
     db.delete(pg)

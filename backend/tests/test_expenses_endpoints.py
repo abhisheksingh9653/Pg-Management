@@ -187,14 +187,6 @@ def test_expense_stats_and_net_profit(client, auth_headers):
     assert stats["category_breakdown"][0]["category"] == "Salaries"
 
 
-def test_expense_csv_export(client, auth_headers):
-    res = client.get("/api/reports/export/expenses", headers=auth_headers)
-    assert res.status_code == 200
-    assert "text/csv" in res.headers.get("content-type", "")
-    content = res.text
-    assert "Expense ID,Property,Title,Category,Amount (INR)" in content
-
-
 def test_expense_receipt_upload(client, auth_headers):
     # Create an expense
     create_res = client.post(

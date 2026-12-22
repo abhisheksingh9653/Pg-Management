@@ -15,8 +15,8 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Dependency to authenticate and return the current user from JWT token.
-    Raises 401 Unauthorized if token is missing, invalid, or expired.
+    Authenticate and return the current PG Owner / Admin from JWT token.
+    Explicitly rejects tenant tokens to prevent role confusion / privilege escalation.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -27,10 +27,16 @@ def get_current_user(
     if credentials is None:
         raise credentials_exception
 
-    token = credentials.credentials
-    payload = decode_access_token(token)
+    payload = decode_access_token(credentials.credentials)
     if payload is None:
         raise credentials_exception
+
+    # Block tenant tokens from accessing owner/admin endpoints
+    if payload.get("role") == "tenant":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Owner access required.",
+        )
 
     user_id_str: Optional[str] = payload.get("sub")
     if user_id_str is None:
@@ -59,8 +65,8 @@ def get_current_tenant(
     db: Session = Depends(get_db),
 ):
     """
-    Dependency to authenticate and return the current resident/tenant from JWT token.
-    Raises 401 Unauthorized if token is missing, invalid, expired, or not a tenant role.
+    Authenticate and return the current tenant/resident from JWT token.
+    Requires explicit role == 'tenant'.
     """
     from app.models.customer import Customer
 
@@ -73,12 +79,8 @@ def get_current_tenant(
     if credentials is None:
         raise credentials_exception
 
-    token = credentials.credentials
-    payload = decode_access_token(token)
-    if payload is None:
-        raise credentials_exception
-
-    if payload.get("role") != "tenant":
+    payload = decode_access_token(credentials.credentials)
+    if payload is None or payload.get("role") != "tenant":
         raise credentials_exception
 
     tenant_id_str: Optional[str] = payload.get("sub")
@@ -101,4 +103,3 @@ def get_current_tenant(
         )
 
     return tenant
-

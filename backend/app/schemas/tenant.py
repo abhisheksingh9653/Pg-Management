@@ -1,11 +1,11 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class TenantLoginRequest(BaseModel):
     phone: str = Field(..., description="Registered 10-digit mobile number")
-    pin: Optional[str] = Field(None, description="4-digit access PIN (defaults to last 4 digits of phone)")
+    pin: str = Field(..., min_length=4, max_length=10, description="4-digit access PIN (default: last 4 digits of phone)")
 
 
 class TenantTokenResponse(BaseModel):
@@ -33,6 +33,22 @@ class TenantProfileResponse(BaseModel):
     pg_city: Optional[str] = None
     pg_address: Optional[str] = None
     pg_contact: Optional[str] = None
+    owner_name: Optional[str] = None
+    owner_email: Optional[str] = None
+
+
+class TenantRoomResponse(BaseModel):
+    pg_name: str
+    pg_address: Optional[str] = None
+    pg_city: Optional[str] = None
+    pg_contact: Optional[str] = None
+    room_no: str
+    bed_no: Optional[str] = None
+    floor: Optional[str] = None
+    sharing_type: Optional[int] = None
+    monthly_rent: float
+    security_deposit: float
+    joining_date: date
 
 
 class TenantDuesResponse(BaseModel):
@@ -40,10 +56,10 @@ class TenantDuesResponse(BaseModel):
     monthly_rent: float
     amount_paid: float
     balance_due: float
-    status: str  # paid, partial, unpaid
+    due_date: str
+    status: str  # paid, partial, pending, overdue
     upi_id: str
     upi_name: str
-    upi_qr_data_url: Optional[str] = None
 
 
 class TenantPaymentItem(BaseModel):
@@ -51,18 +67,21 @@ class TenantPaymentItem(BaseModel):
 
     id: int
     receipt_number: str
+    billing_month: str
     amount_paid: float
+    total_due: float
     payment_date: date
     payment_mode: str
     payment_status: str
+    transaction_reference: Optional[str] = None
     notes: Optional[str] = None
 
 
 class TenantComplaintCreate(BaseModel):
-    category: str = Field(default="Plumbing", description="Plumbing, Electrical, Wi-Fi, Cleaning, Carpentry, Other")
+    category: str = Field(default="Maintenance", description="Plumbing, Electrical, Wi-Fi, Cleaning, Maintenance, Other")
     title: str = Field(..., min_length=3, max_length=200, description="Brief summary of issue")
-    description: Optional[str] = Field(None, description="Detailed explanation or timing")
-    priority: str = Field(default="Medium", description="Low, Medium, High, Urgent")
+    description: Optional[str] = Field(None, description="Details")
+    priority: str = Field(default="Medium", description="Low, Medium, High")
 
 
 class TenantComplaintItem(BaseModel):
@@ -90,12 +109,11 @@ class TenantReceiptResponse(BaseModel):
     payment_date: date
     billing_month: str
     amount_paid: float
-    total_due: Optional[float] = None
-    balance_due: Optional[float] = 0.0
+    total_due: float
+    balance_due: float
     payment_mode: str
     transaction_reference: Optional[str] = None
     status: str
     notes: Optional[str] = None
     customer: dict
     property: dict
-

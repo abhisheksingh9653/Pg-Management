@@ -756,6 +756,25 @@ def transfer_resident(
     old_location = f"{customer.pg.name if customer.pg else 'PG'} (Room {customer.room_no}, {customer.bed_no or 'Bed'})"
     new_bed = payload.new_bed_no.strip() if payload.new_bed_no else "Bed-A"
 
+    # Prevent duplicate bed allocation in target room
+    norm_target_bed = new_bed.lower().replace(" ", "").replace("-", "")
+    existing_in_room = (
+        db.query(Customer)
+        .filter(
+            Customer.pg_id == payload.new_pg_id,
+            func.lower(Customer.room_no) == payload.new_room_no.strip().lower(),
+            Customer.status == "active",
+            Customer.id != customer.id,
+        )
+        .all()
+    )
+    for occ in existing_in_room:
+        if occ.bed_no and occ.bed_no.strip().lower().replace(" ", "").replace("-", "") == norm_target_bed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Room {payload.new_room_no} ({new_bed}) is already occupied by {occ.name}. Please choose another bed.",
+            )
+
     # Apply transfer
     customer.pg_id = payload.new_pg_id
     customer.room_no = payload.new_room_no.strip()

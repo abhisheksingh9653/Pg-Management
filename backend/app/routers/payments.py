@@ -234,6 +234,13 @@ def get_pending_dues(
     customers_with_pg = cust_query.all()
     results = []
 
+    today = datetime.now().date()
+    try:
+        year_s, month_s = target_month.split("-")
+        due_date_obj = today.replace(year=int(year_s), month=int(month_s), day=5)
+    except Exception:
+        due_date_obj = today
+
     for cust, pg_name in customers_with_pg:
         paid_amount = (
             db.query(func.sum(Payment.amount_paid))
@@ -243,7 +250,12 @@ def get_pending_dues(
         )
         balance = cust.monthly_rent - paid_amount
         if balance > 0:
-            status_label = "partial" if paid_amount > 0 else "unpaid"
+            if paid_amount > 0:
+                status_label = "partial"
+            elif today > due_date_obj:
+                status_label = "overdue"
+            else:
+                status_label = "pending"
             results.append(
                 PendingDueResponse(
                     customer_id=cust.id,

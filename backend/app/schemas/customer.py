@@ -110,3 +110,12 @@ class CustomerStatsResponse(BaseModel):
     vacated_customers: int = 0
     total_monthly_rent: float = 0.0
     total_deposit_held: float = 0.0
+
+
+class CustomerCheckoutRequest(BaseModel):
+    leaving_date: Optional[date] = None
+    deductions: float = Field(0.0, ge=0, description="Pending rent or damage deductions in INR")
+    deduction_notes: Optional[str] = Field(None, max_length=255)
+    refund_mode: str = Field("UPI", description="UPI, Cash, Bank Transfer")
+    refund_reference: Optional[str] = Field(None, max_length=100)
+

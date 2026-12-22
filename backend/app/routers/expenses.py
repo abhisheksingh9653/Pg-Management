@@ -135,7 +135,7 @@ def get_expense_stats(
         pct = round((amt / total_expenses_month) * 100, 1) if total_expenses_month > 0 else 0.0
         breakdown.append(CategoryShare(category=cat, amount=round(amt, 2), percent=pct))
 
-    # 4. Gross Rent Collected in target month for net profit calculation
+    # 4. Gross Rent Collected in target month (includes both full and partial payments)
     payment_query = (
         db.query(Payment)
         .join(Customer, Payment.customer_id == Customer.id)
@@ -143,7 +143,6 @@ def get_expense_stats(
         .filter(
             PG.owner_id == current_user.id,
             Payment.billing_month == target_month,
-            Payment.status == "paid",
         )
     )
     if pg_id is not None:

@@ -3,67 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login - PG Customer Management System</title>
-  <!-- Bootstrap 5 CSS -->
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-  />
-  <!-- Bootstrap Icons -->
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-  />
-  <!-- Custom CSS -->
+  <title>Owner Login - PG Manager</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div class="auth-wrapper">
     <div class="auth-card">
       <div class="auth-header">
-        <div class="auth-logo-icon">
-          <i class="bi bi-buildings"></i>
-        </div>
+        <div class="auth-logo"><i class="bi bi-buildings"></i></div>
         <h4 class="fw-bold mb-1">PG Manager</h4>
-        <p class="text-muted small mb-0">Customer & Fee Management</p>
+        <p class="text-muted small mb-0">Owner / Admin Login</p>
       </div>
 
       <div class="auth-body">
-        <div id="alertBox" class="alert alert-danger d-none" role="alert"></div>
+        <div id="alertBox" class="alert alert-danger py-2 small d-none" role="alert"></div>
 
-        <form id="loginForm" autocomplete="off">
+        <form id="loginForm">
           <div class="mb-3">
             <label for="usernameOrEmail" class="form-label small fw-semibold">Username or Email</label>
-            <div class="input-group">
-              <span class="input-group-text bg-light text-muted"><i class="bi bi-person"></i></span>
-              <input
-                type="text"
-                class="form-control"
-                id="usernameOrEmail"
-                placeholder="admin or admin@example.com"
-                required
-                autofocus
-              />
-            </div>
+            <input type="text" class="form-control" id="usernameOrEmail" placeholder="admin or admin@example.com" required autofocus />
           </div>
 
-          <div class="mb-4">
+          <div class="mb-3">
             <label for="password" class="form-label small fw-semibold">Password</label>
             <div class="input-group">
-              <span class="input-group-text bg-light text-muted"><i class="bi bi-lock"></i></span>
-              <input
-                type="password"
-                class="form-control"
-                id="password"
-                placeholder="Enter password"
-                required
-              />
-              <button
-                class="btn btn-outline-secondary"
-                type="button"
-                id="togglePasswordBtn"
-                title="Toggle password visibility"
-              >
+              <input type="password" class="form-control" id="password" placeholder="Enter password" required />
+              <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn" aria-label="Toggle password">
                 <i class="bi bi-eye" id="toggleIcon"></i>
               </button>
             </div>
@@ -76,21 +43,19 @@
         </form>
 
         <div class="mt-4 pt-3 border-top text-center">
-          <small class="text-muted">
-            Default credentials from <code>.env</code>:<br />
-            <strong>admin</strong> / <strong>Admin@1234</strong>
-          </small>
+          <p class="small text-muted mb-2">Are you a PG resident / tenant?</p>
+          <a href="tenant.html" class="btn btn-outline-primary btn-sm w-100">
+            <i class="bi bi-person-badge me-1"></i> Open Tenant Portal
+          </a>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Scripts -->
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script>
-    // Redirect if already logged in
     Auth.redirectIfAuthenticated();
 
     const loginForm = document.getElementById("loginForm");
@@ -98,36 +63,27 @@
     const submitBtn = document.getElementById("submitBtn");
     const btnSpinner = document.getElementById("btnSpinner");
     const btnText = document.getElementById("btnText");
-    const togglePasswordBtn = document.getElementById("togglePasswordBtn");
     const passwordInput = document.getElementById("password");
     const toggleIcon = document.getElementById("toggleIcon");
 
-    // Toggle password visibility
-    togglePasswordBtn.addEventListener("click", () => {
-      const isPassword = passwordInput.type === "password";
-      passwordInput.type = isPassword ? "text" : "password";
-      toggleIcon.className = isPassword ? "bi bi-eye-slash" : "bi bi-eye";
+    document.getElementById("togglePasswordBtn").addEventListener("click", () => {
+      const hidden = passwordInput.type === "password";
+      passwordInput.type = hidden ? "text" : "password";
+      toggleIcon.className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
     });
 
-    // Handle form submit
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       alertBox.classList.add("d-none");
-      alertBox.textContent = "";
-
-      const usernameOrEmail = document.getElementById("usernameOrEmail").value;
-      const password = passwordInput.value;
-
-      // Loading state
       submitBtn.disabled = true;
       btnSpinner.classList.remove("d-none");
-      btnText.textContent = "Signing In...";
+      btnText.textContent = "Signing in...";
 
       try {
-        await Auth.login(usernameOrEmail, password);
+        await Auth.login(document.getElementById("usernameOrEmail").value, passwordInput.value);
         window.location.href = "dashboard.html";
       } catch (error) {
-        alertBox.textContent = error.message || "Invalid credentials. Please try again.";
+        alertBox.textContent = error.message || "Invalid username or password.";
         alertBox.classList.remove("d-none");
       } finally {
         submitBtn.disabled = false;

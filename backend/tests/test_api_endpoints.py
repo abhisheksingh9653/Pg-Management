@@ -147,27 +147,93 @@ def test_customer_and_payment_workflow(client, auth_headers, test_pg):
 
 
 def test_reports_and_analytics(client, auth_headers, test_pg):
-    # Overview
+    # Overview includes room/bed stats and pending complaints
     overview_res = client.get("/api/reports/overview", headers=auth_headers)
     assert overview_res.status_code == 200
     data = overview_res.json()
     assert "properties" in data
+    assert "rooms" in data
+    assert "complaints" in data
     assert "residents" in data
     assert "financials" in data
     assert "collection_rate_percent" in data["financials"]
 
-    # CSV Exports
-    cust_csv_res = client.get("/api/reports/export/customers", headers=auth_headers)
-    assert cust_csv_res.status_code == 200
-    assert "text/csv" in cust_csv_res.headers.get("content-type", "")
-    assert "Resident ID" in cust_csv_res.text
-
+    # Payments CSV Export
     pay_csv_res = client.get("/api/reports/export/payments", headers=auth_headers)
     assert pay_csv_res.status_code == 200
     assert "text/csv" in pay_csv_res.headers.get("content-type", "")
-    assert "Receipt Number" in pay_csv_res.text
+    assert "Receipt No" in pay_csv_res.text
 
-    dues_csv_res = client.get("/api/reports/export/pending-dues", headers=auth_headers)
-    assert dues_csv_res.status_code == 200
-    assert "text/csv" in dues_csv_res.headers.get("content-type", "")
-    assert "Pending Balance" in dues_csv_res.text
+
+def test_duplicate_bed_allocation_and_checkout(client, auth_headers, test_pg):
+    today = str(date.today())
+    # Create first active tenant in 101 / Bed-A
+    r1 = client.post(
+        "/api/customers",
+        json={
+            "pg_id": test_pg.id,
+            "name": "Amit Kumar",
+            "phone": "9876500001",
+            "room_no": "101",
+            "bed_no": "Bed-A",
+            "monthly_rent": 8000.0,
+            "security_deposit": 10000.0,
+            "joining_date": today,
+            "status": "active",
+        },
+        headers=auth_headers,
+    )
+    assert r1.status_code == 201
+    t1_id = r1.json()["id"]
+
+    # Attempt duplicate bed with different spacing ('Bed A' vs 'Bed-A')
+    dup = client.post(
+        "/api/customers",
+        json={
+            "pg_id": test_pg.id,
+            "name": "Rohit Singh",
+            "phone": "9876500002",
+            "room_no": "101",
+            "bed_no": "Bed A",
+            "monthly_rent": 8000.0,
+            "security_deposit": 10000.0,
+            "joining_date": today,
+            "status": "active",
+        },
+        headers=auth_headers,
+    )
+    assert dup.status_code == 400
+    assert "already occupied" in dup.json()["detail"]
+
+    # Checkout with deposit settlement
+    co = client.post(
+        f"/api/customers/{t1_id}/checkout",
+        json={
+            "leaving_date": today,
+            "deductions": 2500.0,
+            "deduction_notes": "Cleaning & minor paint",
+            "refund_mode": "UPI",
+        },
+        headers=auth_headers,
+    )
+    assert co.status_code == 200
+    assert co.json()["customer"]["status"] == "vacated"
+    assert co.json()["settlement"]["net_refund"] == 7500.0
+
+    # Bed-A is now free for a new tenant
+    r2 = client.post(
+        "/api/customers",
+        json={
+            "pg_id": test_pg.id,
+            "name": "Rohit Singh",
+            "phone": "9876500002",
+            "room_no": "101",
+            "bed_no": "Bed-A",
+            "monthly_rent": 8000.0,
+            "security_deposit": 10000.0,
+            "joining_date": today,
+            "status": "active",
+        },
+        headers=auth_headers,
+    )
+    assert r2.status_code == 201

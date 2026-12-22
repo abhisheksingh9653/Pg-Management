@@ -3,2378 +3,294 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Resident Portal - My Stay, Rent & Support | PG Manager</title>
-
-  <!-- Google Fonts: Inter & Outfit -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- Bootstrap 5 CSS -->
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-  />
-
-  <!-- Bootstrap Icons -->
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-  />
-
-  <!-- Application Styles -->
+  <title>Tenant Portal - PG Manager</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="bg-light">
-
-  <!-- Top Navigation Header -->
-  <nav class="navbar navbar-expand-lg navbar-dark dashboard-navbar px-3 py-2 sticky-top shadow-sm">
-    <div class="container">
-      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-white text-decoration-none" href="tenant.html">
-        <div class="brand-badge" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
-          <i class="bi bi-person-badge-fill"></i>
+<body>
+  <!-- Tenant Login View -->
+  <div id="tenantLoginView" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo"><i class="bi bi-person-badge"></i></div>
+        <h4 class="fw-bold mb-1">Tenant Portal</h4>
+        <p class="text-muted small mb-0">View your room, rent, notices &amp; complaints</p>
+      </div>
+      <div class="auth-body">
+        <div id="tLoginAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+        <form id="tenantLoginForm">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="tLoginPhone">Registered Mobile Number</label>
+            <input type="tel" class="form-control" id="tLoginPhone" placeholder="10-digit mobile number" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="tLoginPin">4-Digit PIN</label>
+            <input type="password" class="form-control" id="tLoginPin" placeholder="Default: last 4 digits of mobile" minlength="4" maxlength="10" required />
+          </div>
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" id="tLoginBtn">Sign In</button>
+        </form>
+        <div class="mt-4 pt-3 border-top text-center">
+          <a href="login.html" class="small text-decoration-none">Owner / Admin Login &rarr;</a>
         </div>
-        <div>
-          <span style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; letter-spacing: -0.2px;">Resident Portal</span>
-          <span class="badge bg-success-subtle text-success ms-1 px-2 py-0" style="font-size: 0.65rem;">Self-Service</span>
-        </div>
-      </a>
+      </div>
+    </div>
+  </div>
 
-      <!-- Navbar Right Controls -->
-      <div class="d-flex align-items-center gap-2">
-        <a href="dashboard.html" class="btn btn-outline-light btn-sm rounded-pill px-3 d-none d-md-inline-flex align-items-center gap-1" title="Go to Management Admin Dashboard">
-          <i class="bi bi-shield-lock"></i>
-          <span>Admin Login</span>
-        </a>
+  <!-- Tenant App Shell -->
+  <div id="tenantAppView" class="app-shell d-none">
+    <div id="tBackdrop" class="sidebar-backdrop"></div>
 
-        <!-- Logged-in tenant controls (hidden when logged out) -->
-        <div id="tenantNavControls" class="d-none align-items-center gap-2">
-          <button
-            type="button"
-            class="btn btn-outline-light btn-sm rounded-pill px-3 d-flex align-items-center gap-2"
-            data-bs-toggle="modal"
-            data-bs-target="#tenantChangePinModal"
-            title="Change your 4-digit PIN"
-          >
-            <i class="bi bi-key-fill"></i>
-            <span class="d-none d-sm-inline">Change PIN</span>
+    <aside id="tSidebar" class="app-sidebar">
+      <div class="sidebar-brand">
+        <span class="sidebar-brand-icon"><i class="bi bi-house-door"></i></span>
+        <span>My PG Stay</span>
+      </div>
+      <nav class="sidebar-nav" aria-label="Tenant navigation">
+        <button class="sidebar-link active" data-tsection="home"><i class="bi bi-house"></i> Home</button>
+        <button class="sidebar-link" data-tsection="room"><i class="bi bi-door-open"></i> My Room</button>
+        <button class="sidebar-link" data-tsection="rent"><i class="bi bi-cash-stack"></i> My Rent</button>
+        <button class="sidebar-link" data-tsection="complaints"><i class="bi bi-tools"></i> Complaints</button>
+        <button class="sidebar-link" data-tsection="notices"><i class="bi bi-megaphone"></i> Notices</button>
+        <button class="sidebar-link" data-tsection="profile"><i class="bi bi-person"></i> Profile</button>
+      </nav>
+      <div class="sidebar-footer">
+        <button id="tLogoutBtn" class="sidebar-link text-danger">
+          <i class="bi bi-box-arrow-right text-danger"></i> Logout
+        </button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="d-flex align-items-center gap-2">
+          <button id="tMenuBtn" class="btn btn-sm btn-outline-secondary d-lg-none" aria-label="Open menu">
+            <i class="bi bi-list fs-5"></i>
           </button>
-          <button
-            type="button"
-            class="btn btn-danger btn-sm rounded-pill px-3 d-flex align-items-center gap-1"
-            id="tenantLogoutBtn"
-          >
-            <i class="bi bi-box-arrow-right"></i>
-            <span class="d-none d-sm-inline">Logout</span>
-          </button>
+          <h1 id="tPageTitle" class="h5 fw-bold mb-0">Home</h1>
         </div>
-      </div>
-    </div>
-  </nav>
+        <span class="small text-muted" id="tHeaderName">Resident</span>
+      </header>
 
-  <!-- ============================================================== -->
-  <!-- VIEW 1: TENANT LOGIN SECTION                                   -->
-  <!-- ============================================================== -->
-  <section id="tenantLoginSection" class="container py-5">
-    <div class="row justify-content-center">
-      <div class="col-md-8 col-lg-5">
-        <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
-          <div class="card-header bg-gradient p-4 text-center text-white" style="background: linear-gradient(135deg, #059669 0%, #047857 100%);">
-            <div class="rounded-circle bg-white text-success d-inline-flex align-items-center justify-content-center p-3 mb-2 shadow-sm" style="width: 64px; height: 64px;">
-              <i class="bi bi-door-open-fill fs-2"></i>
-            </div>
-            <h4 class="fw-bold mb-1" style="font-family: 'Outfit', sans-serif;">Resident Portal Login</h4>
-            <p class="small text-white-50 mb-0">Access room details, pay rent via UPI, view receipts & lodge tickets</p>
-          </div>
-
-          <div class="card-body p-4 p-md-5">
-            <div id="tenantLoginAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
-
-            <form id="tenantLoginForm" autocomplete="off">
-              <div class="mb-3">
-                <label for="tenantLoginPhone" class="form-label small fw-semibold">Registered Mobile Number <span class="text-danger">*</span></label>
-                <div class="input-group">
-                  <span class="input-group-text bg-light"><i class="bi bi-phone"></i></span>
-                  <input
-                    type="tel"
-                    class="form-control"
-                    id="tenantLoginPhone"
-                    placeholder="10 digits e.g. 9876500002"
-                    required
-                    maxlength="15"
-                  />
-                </div>
-              </div>
-
-              <div class="mb-3">
-                <label for="tenantLoginPin" class="form-label small fw-semibold">4-Digit Access PIN <span class="text-danger">*</span></label>
-                <div class="input-group">
-                  <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
-                  <input
-                    type="password"
-                    class="form-control"
-                    id="tenantLoginPin"
-                    placeholder="Enter PIN (Default: last 4 digits of phone)"
-                    maxlength="10"
-                    required
-                  />
-                </div>
-                <div class="form-text small text-muted">
-                  <i class="bi bi-info-circle me-1"></i> Default PIN is the last 4 digits of your phone number.
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                class="btn btn-success w-100 rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm mb-3"
-                id="tenantLoginSubmitBtn"
-              >
-                <span id="tenantLoginSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
-                <span>Sign In to Resident Portal</span>
-              </button>
-            </form>
-
-            <hr class="my-4" />
-
-            <!-- One-Click Quick Demo Login Shortcuts -->
-            <div class="text-center">
-              <div class="text-muted small fw-semibold mb-2 text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                Instant Demo Logins
-              </div>
-              <div class="d-flex flex-column gap-2">
-                <button
-                  type="button"
-                  class="btn btn-outline-secondary btn-sm rounded-pill text-start px-3 py-2 d-flex align-items-center justify-content-between"
-                  onclick="TenantPortal.fillAndLogin('9876500002', '0002')"
-                >
-                  <div>
-                    <strong class="text-dark d-block">Priya Patel (Room 101)</strong>
-                    <small class="text-muted">Silver Oak PG • Rent Cleared</small>
-                  </div>
-                  <span class="badge bg-success-subtle text-success">Login &rarr;</span>
-                </button>
-
-                <button
-                  type="button"
-                  class="btn btn-outline-secondary btn-sm rounded-pill text-start px-3 py-2 d-flex align-items-center justify-content-between"
-                  onclick="TenantPortal.fillAndLogin('9876500004', '0004')"
-                >
-                  <div>
-                    <strong class="text-dark d-block">Sneha Reddy (Room 204)</strong>
-                    <small class="text-muted">Greenfield Heights • Pending Due ₹9,000</small>
-                  </div>
-                  <span class="badge bg-warning-subtle text-warning-emphasis">Login &rarr;</span>
-                </button>
-              </div>
+      <main class="app-content">
+        <!-- 1. HOME -->
+        <section id="tsection-home" class="section-view active">
+          <div class="panel mb-3">
+            <div class="panel-body">
+              <h2 class="h5 fw-bold mb-1">Welcome, <span id="tWelcomeName">-</span></h2>
+              <p class="small text-muted mb-0" id="tWelcomeSub">-</p>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <!-- ============================================================== -->
-  <!-- VIEW 2: TENANT DASHBOARD SECTION                               -->
-  <!-- ============================================================== -->
-  <main id="tenantDashboardSection" class="container py-4 d-none">
-
-    <!-- Welcome & Profile Hero Card -->
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
-      <div class="card-body p-4 text-white">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-          <div class="d-flex align-items-center gap-3">
-            <div class="rounded-circle bg-emerald-500 text-white d-flex align-items-center justify-content-center p-3" style="width: 56px; height: 56px; background-color: #10b981;">
-              <i class="bi bi-person-fill fs-3"></i>
-            </div>
-            <div>
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h4 class="fw-bold mb-0" id="tenantHeaderName">Resident Name</h4>
-                <span class="badge bg-success rounded-pill px-3 py-1" id="tenantHeaderStatus">Active Resident</span>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+              <div class="stat-box">
+                <div class="stat-label">Current Month Rent</div>
+                <div class="stat-value" id="tHomeBalance">₹0</div>
+                <div class="stat-sub" id="tHomeRentStatus">-</div>
               </div>
-              <div class="text-white-50 small mt-1 d-flex align-items-center gap-2 flex-wrap">
-                <span><i class="bi bi-buildings text-warning me-1"></i> <strong id="tenantHeaderPg">PG Name</strong></span>
-                <span>•</span>
-                <span><i class="bi bi-door-open me-1 text-info"></i> Room <strong id="tenantHeaderRoom">-</strong></span>
-                <span>•</span>
-                <span>Bed: <strong id="tenantHeaderBed">-</strong></span>
+            </div>
+            <div class="col-6 col-md-4">
+              <div class="stat-box">
+                <div class="stat-label">Room &amp; Bed</div>
+                <div class="stat-value" id="tHomeRoom">-</div>
+                <div class="stat-sub" id="tHomeBed">-</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-4">
+              <div class="stat-box">
+                <div class="stat-label">Open Complaints</div>
+                <div class="stat-value text-warning" id="tHomeComplaints">0</div>
+                <div class="stat-sub">Pending or in progress</div>
               </div>
             </div>
           </div>
 
-          <div class="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              class="btn btn-warning btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm"
-              onclick="TenantPortal.openUpiModal()"
-              id="headerPayUpiBtn"
-            >
-              <i class="bi bi-qr-code-scan"></i>
-              <span>Pay Rent via UPI</span>
-            </button>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-primary" onclick="TenantApp.goTo('rent')"><i class="bi bi-cash-stack me-1"></i> View My Rent</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="TenantApp.openComplaintModal()"><i class="bi bi-plus-lg me-1"></i> Raise a Complaint</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="TenantApp.goTo('notices')"><i class="bi bi-megaphone me-1"></i> Check Notices</button>
           </div>
-        </div>
-      </div>
-    </div>
+        </section>
 
-    <!-- Tenant Navigation Pills -->
-    <ul class="nav dashboard-nav-pills shadow-sm mb-4" id="tenantTabs" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link active d-flex align-items-center gap-2"
-          id="nav-tenant-stay-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-stay"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-stay"
-          aria-selected="true"
-        >
-          <i class="bi bi-house-door-fill fs-6"></i>
-          <span>My Stay & Details</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-dues-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-dues"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-dues"
-          aria-selected="false"
-        >
-          <i class="bi bi-currency-rupee fs-6"></i>
-          <span>Rent & Payment Receipts</span>
-          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantDuesTabBadge">Due</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-notices-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-notices"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-notices"
-          aria-selected="false"
-        >
-          <i class="bi bi-megaphone-fill fs-6"></i>
-          <span>Notice Board</span>
-          <span class="badge bg-warning text-dark rounded-pill ms-1" id="tenantNoticesCountBadge">0</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-issues-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-issues"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-issues"
-          aria-selected="false"
-        >
-          <i class="bi bi-tools fs-6"></i>
-          <span>Room Complaints</span>
-          <span class="badge bg-secondary rounded-pill ms-1" id="tenantComplaintsCountBadge">0</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-clearance-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-clearance"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-clearance"
-          aria-selected="false"
-        >
-          <i class="bi bi-box-arrow-right fs-6 text-danger"></i>
-          <span>Move-Out & Clearance</span>
-          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantClearanceBadge">Status</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-mess-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-mess"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-mess"
-          aria-selected="false"
-        >
-          <i class="bi bi-egg-fried fs-6 text-warning"></i>
-          <span>Daily Mess & Meals</span>
-        </button>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-visitors-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-visitors"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-visitors"
-          aria-selected="false"
-        >
-          <i class="bi bi-person-badge fs-6 text-primary"></i>
-          <span>Visitors & Guest Stay</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-utility-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-utility"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-utility"
-          aria-selected="false"
-        >
-          <i class="bi bi-lightning-charge fs-6 text-warning"></i>
-          <span>Electricity & Utilities</span>
-          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantUtilityBadge">Due</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-cleaning-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-cleaning"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-cleaning"
-          aria-selected="false"
-        >
-          <i class="bi bi-stars fs-6 text-info"></i>
-          <span>Room Cleaning & Housekeeping</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-assets-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-assets"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-assets"
-          aria-selected="false"
-        >
-          <i class="bi bi-box-seam fs-6 text-warning"></i>
-          <span>Room Appliances & Assets</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-parcels-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-parcels"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-parcels"
-          aria-selected="false"
-        >
-          <i class="bi bi-box2-heart-fill fs-6 text-danger"></i>
-          <span>Parcels & Couriers</span>
-          <span class="badge bg-danger rounded-pill ms-1 d-none" id="tenantParcelsCountBadge">0</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-onboarding-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-onboarding"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-onboarding"
-          aria-selected="false"
-        >
-          <i class="bi bi-shield-check fs-6 text-primary"></i>
-          <span>Police Verification & KYC</span>
-          <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantOnboardingStatusBadge">Pending</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-gatepass-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-gatepass"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-gatepass"
-          aria-selected="false"
-        >
-          <i class="bi bi-clock-history fs-6 text-warning"></i>
-          <span>Night-Out & Gate Pass</span>
-          <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantGatePassStatusBadge">Active</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link d-flex align-items-center gap-2"
-          id="nav-tenant-agreements-tab"
-          data-bs-toggle="pill"
-          data-bs-target="#nav-tenant-agreements"
-          type="button"
-          role="tab"
-          aria-controls="nav-tenant-agreements"
-          aria-selected="false"
-        >
-          <i class="bi bi-file-earmark-ruled-fill fs-6 text-primary"></i>
-          <span>Agreements & Vault</span>
-          <span class="badge bg-warning text-dark rounded-pill ms-1 d-none" id="tenantAgreementsBadge">Sign</span>
-        </button>
-      </li>
-    </ul>
+        <!-- 2. MY ROOM -->
+        <section id="tsection-room" class="section-view">
+          <div class="panel">
+            <div class="panel-header"><h2 class="h6 fw-semibold mb-0">Room Allocation Details</h2></div>
+            <div class="panel-body">
+              <div class="row g-3" id="tRoomDetails"></div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Tenant Tab Content Panes -->
-    <div class="tab-content" id="tenantTabContent">
-
-      <!-- ============================================================ -->
-      <!-- TAB 1: MY STAY & ACCOMMODATION DETAILS                       -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade show active" id="nav-tenant-stay" role="tabpanel" aria-labelledby="nav-tenant-stay-tab">
-        <div class="row g-4">
-          <!-- Room & Stay Details Card -->
-          <div class="col-lg-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
-                <i class="bi bi-door-closed-fill text-primary fs-5"></i>
-                <h6 class="fw-bold mb-0 text-dark">Room & Accommodation Record</h6>
+        <!-- 3. MY RENT -->
+        <section id="tsection-rent" class="section-view">
+          <div class="panel mb-3">
+            <div class="panel-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+              <div>
+                <div class="small text-muted">Rent Status (<span id="tRentMonth">-</span>)</div>
+                <div class="fs-4 fw-bold" id="tRentBalance">₹0 due</div>
+                <div class="small text-muted" id="tRentBreakdown">Monthly Rent: ₹0 &bull; Paid: ₹0 &bull; Due Date: -</div>
               </div>
-              <div class="card-body p-4">
-                <div class="table-responsive">
-                  <table class="table table-borderless align-middle mb-0">
-                    <tbody>
-                      <tr>
-                        <td class="text-muted small ps-0" style="width: 40%;">Assigned Room:</td>
-                        <td class="fw-bold text-dark fs-5" id="stayRoomNo">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Bed Space:</td>
-                        <td class="fw-semibold text-dark" id="stayBedNo">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Check-in / Joining Date:</td>
-                        <td class="fw-semibold text-dark" id="stayJoiningDate">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Monthly Rent:</td>
-                        <td class="fw-bold text-success fs-5" id="stayMonthlyRent">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Security Deposit Held:</td>
-                        <td class="fw-semibold text-dark" id="staySecurityDeposit">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Registered Mobile:</td>
-                        <td class="fw-semibold text-dark" id="stayPhone">-</td>
-                      </tr>
-                      <tr>
-                        <td class="text-muted small ps-0">Email Address:</td>
-                        <td class="fw-semibold text-dark" id="stayEmail">-</td>
-                      </tr>
-                    </tbody>
-                  </table>
+              <div class="text-md-end">
+                <div id="tRentBadge" class="mb-2"></div>
+                <div class="small text-muted">UPI ID: <strong id="tUpiId">-</strong>
+                  <button type="button" class="btn btn-sm btn-link p-0 ms-1" onclick="TenantApp.copyUpi()">Copy</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Property & Warden Contact Card -->
-          <div class="col-lg-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
-                <i class="bi bi-buildings-fill text-warning fs-5"></i>
-                <h6 class="fw-bold mb-0 text-dark">Property & Management Office</h6>
-              </div>
-              <div class="card-body p-4">
-                <div class="p-3 bg-light rounded-3 mb-3 border">
-                  <h6 class="fw-bold text-dark mb-1" id="stayPgName">PG Property Name</h6>
-                  <p class="text-muted small mb-1" id="stayPgAddress">Address description</p>
-                  <div class="small text-muted"><i class="bi bi-geo-alt me-1 text-danger"></i> <span id="stayPgCity">City</span></div>
-                </div>
-
-                <h6 class="fw-bold text-dark small mb-2 text-uppercase">Management Contact</h6>
-                <div class="d-flex align-items-center justify-content-between p-3 bg-white border rounded-3 mb-4">
-                  <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-primary-subtle text-primary p-2">
-                      <i class="bi bi-telephone-fill fs-5"></i>
-                    </div>
-                    <div>
-                      <div class="small text-muted">Manager / Caretaker Helpline</div>
-                      <div class="fw-bold text-dark fs-6" id="stayPgContact">Contact Number</div>
-                    </div>
-                  </div>
-                  <div class="d-flex align-items-center gap-2">
-                    <a id="stayCallBtn" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                      <i class="bi bi-telephone me-1"></i> Call
-                    </a>
-                    <a id="stayWhatsAppBtn" href="#" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3">
-                      <i class="bi bi-whatsapp me-1"></i> WhatsApp
-                    </a>
-                  </div>
-                </div>
-
-                <div class="alert alert-info border-0 rounded-3 small mb-0 d-flex align-items-start gap-2">
-                  <i class="bi bi-shield-check fs-5 text-info mt-n1"></i>
-                  <div>
-                    <strong>House Timings:</strong> Main gate closes at 10:30 PM. For late entry permissions, contact the manager in advance.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 2: RENT, DUES & RECEIPT HISTORY                          -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-dues" role="tabpanel" aria-labelledby="nav-tenant-dues-tab">
-        <!-- Billing Banner Card -->
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
-          <div class="card-body p-4">
-            <div class="row align-items-center g-4">
-              <div class="col-md-7">
-                <span class="badge bg-light text-muted border px-2 py-1 small mb-2" id="tenantBillingMonthBadge">Billing Month: Current</span>
-                <h4 class="fw-bold text-dark mb-1" id="tenantDueStatusTitle">Rent Status</h4>
-                <p class="text-muted small mb-3" id="tenantDueSubtitle">Outstanding monthly accommodation fees</p>
-
-                <div class="d-flex align-items-center gap-4 flex-wrap">
-                  <div>
-                    <div class="text-muted small">Monthly Rent</div>
-                    <div class="fs-5 fw-bold text-dark" id="tenantDueTotalRent">₹0</div>
-                  </div>
-                  <div class="border-start ps-3">
-                    <div class="text-muted small">Paid this Month</div>
-                    <div class="fs-5 fw-bold text-success" id="tenantDuePaidAmount">₹0</div>
-                  </div>
-                  <div class="border-start ps-3">
-                    <div class="text-muted small">Balance Due</div>
-                    <div class="fs-4 fw-bold text-danger" id="tenantDueBalance">₹0</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="col-md-5 text-md-end">
-                <div id="tenantPaymentActionBox">
-                  <!-- Rendered dynamically: Paid checkmark OR Pay UPI button -->
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Past Payment History & Receipts -->
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-receipt text-primary fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">Payment History & Receipts</h6>
-            </div>
-            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="TenantPortal.loadPayments()">
-              <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-            </button>
-          </div>
-          <div class="card-body p-0">
+          <div class="panel">
+            <div class="panel-header"><h2 class="h6 fw-semibold mb-0">Payment History &amp; Receipts</h2></div>
             <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light">
+              <table class="table table-hover mb-0">
+                <thead>
                   <tr>
-                    <th class="ps-4">Receipt #</th>
-                    <th>Payment Date</th>
-                    <th>Amount Paid</th>
-                    <th>Payment Mode</th>
+                    <th>Receipt No</th>
+                    <th>Month</th>
+                    <th>Date</th>
+                    <th>Mode</th>
+                    <th>Amount</th>
                     <th>Status</th>
-                    <th class="text-end pe-4">Receipt</th>
+                    <th class="text-end">Receipt</th>
                   </tr>
                 </thead>
-                <tbody id="tenantPaymentsTableBody">
-                  <tr>
-                    <td colspan="6" class="text-center py-4 text-muted">Loading payment records...</td>
-                  </tr>
-                </tbody>
+                <tbody id="tPaymentsBody"></tbody>
               </table>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- ============================================================ -->
-      <!-- TAB 3: NOTICE BOARD FEED                                     -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-notices" role="tabpanel" aria-labelledby="nav-tenant-notices-tab">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-              <i class="bi bi-megaphone-fill text-warning"></i> Property Notice Board
-            </h5>
-            <small class="text-muted">Important circulars, policy changes, and events</small>
+        <!-- 4. COMPLAINTS -->
+        <section id="tsection-complaints" class="section-view">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <p class="small text-muted mb-0">Report issues with your room and track their status.</p>
+            <button class="btn btn-sm btn-primary" onclick="TenantApp.openComplaintModal()">
+              <i class="bi bi-plus-lg me-1"></i> Raise Complaint
+            </button>
           </div>
-          <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="TenantPortal.loadNotices()">
-            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-          </button>
-        </div>
-
-        <div class="row g-3" id="tenantNoticesList">
-          <!-- Populated dynamically by TenantPortal.renderNotices -->
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 4: ROOM COMPLAINTS & HELPDESK                            -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-issues" role="tabpanel" aria-labelledby="nav-tenant-issues-tab">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-              <i class="bi bi-tools text-primary"></i> Maintenance & Complaints Desk
-            </h5>
-            <small class="text-muted">Track room repairs and service requests</small>
+          <div class="panel">
+            <div class="table-responsive">
+              <table class="table table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Issue</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Owner Update</th>
+                  </tr>
+                </thead>
+                <tbody id="tComplaintsBody"></tbody>
+              </table>
+            </div>
           </div>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-1"
-            data-bs-toggle="modal"
-            data-bs-target="#tenantLodgeComplaintModal"
-          >
-            <i class="bi bi-plus-lg"></i>
-            <span>Lodge New Request</span>
-          </button>
-        </div>
+        </section>
 
-        <div class="row g-3" id="tenantComplaintsList">
-          <!-- Populated dynamically by TenantPortal.renderComplaints -->
-        </div>
-      </div>
+        <!-- 5. NOTICES -->
+        <section id="tsection-notices" class="section-view">
+          <div id="tNoticesList" class="row g-3"></div>
+        </section>
 
-      <!-- ============================================================ -->
-      <!-- TAB 5: MOVE-OUT CLEARANCE & SECURITY DEPOSIT SETTLEMENT      -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-clearance" role="tabpanel" aria-labelledby="nav-tenant-clearance-tab">
-        <div class="row g-4">
-          <!-- Left Column: Security Deposit & Clearance Status -->
-          <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-shield-check text-success fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">Security Deposit & Tenancy Clearance</h6>
-                </div>
-                <span class="badge bg-secondary" id="tenantClearanceStatusBadge">No Notice Filed</span>
+        <!-- 6. PROFILE -->
+        <section id="tsection-profile" class="section-view">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="panel h-100">
+                <div class="panel-header"><h2 class="h6 fw-semibold mb-0">My Profile</h2></div>
+                <div class="panel-body small" id="tProfileDetails"></div>
               </div>
-              <div class="card-body p-4">
-                <!-- Deposit in Escrow Banner -->
-                <div class="p-3 bg-light rounded-4 border mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <div>
-                    <span class="text-secondary small fw-semibold">Security Deposit Held on File</span>
-                    <div class="h3 fw-bold text-success mb-0" id="tenantClearanceDepositHeld">₹0.00</div>
-                  </div>
-                  <div class="text-end" id="tenantClearanceNoticeActions">
-                    <button class="btn btn-outline-danger btn-sm rounded-pill px-3 shadow-sm" onclick="TenantPortal.openNoticeModal()" id="tenantOpenNoticeBtn">
-                      <i class="bi bi-box-arrow-right me-1"></i> Submit Notice to Vacate
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Live Settlement Progress Details (Hidden until notice is filed) -->
-                <div id="tenantSettlementActiveCard" class="d-none">
-                  <div class="card border rounded-3 p-3 mb-3 bg-white">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                      <span class="small text-secondary fw-semibold">Clearance Reference:</span>
-                      <span class="font-monospace fw-bold text-dark" id="tenantSettlementRef">-</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                      <span class="small text-secondary fw-semibold">Planned Vacate Date:</span>
-                      <span class="fw-semibold text-dark" id="tenantSettlementVacateDate">-</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                      <span class="small text-secondary fw-semibold">Room Handover Keys:</span>
-                      <span class="badge bg-light text-dark border" id="tenantSettlementKeys">-</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                      <span class="small text-secondary fw-semibold">Room Inspection Audit:</span>
-                      <span class="badge bg-light text-dark border" id="tenantSettlementInspection">-</span>
-                    </div>
-                  </div>
-
-                  <!-- Itemized Deductions & Net Refund Table -->
-                  <div class="card border rounded-3 p-3 bg-light mb-3">
-                    <h6 class="fw-bold small text-secondary text-uppercase mb-2">Settlement Financial Statement</h6>
-                    <table class="table table-sm table-borderless small mb-2">
-                      <tbody>
-                        <tr>
-                          <td>Security Deposit Credit:</td>
-                          <td class="text-end fw-bold text-success" id="tenantSettleDepositDisplay">₹0.00</td>
-                        </tr>
-                        <tr>
-                          <td>Unpaid Rent Dues:</td>
-                          <td class="text-end text-danger" id="tenantSettleRentDeduction">-₹0.00</td>
-                        </tr>
-                        <tr>
-                          <td>Utility & Meter Charges:</td>
-                          <td class="text-end text-danger" id="tenantSettleUtilityDeduction">-₹0.00</td>
-                        </tr>
-                        <tr>
-                          <td>Damage & Repair Deductions:</td>
-                          <td class="text-end text-danger" id="tenantSettleDamageDeduction">-₹0.00</td>
-                        </tr>
-                        <tr>
-                          <td>Deep Cleaning & Sanitization:</td>
-                          <td class="text-end text-danger" id="tenantSettleCleaningDeduction">-₹0.00</td>
-                        </tr>
-                        <tr class="border-top fw-bold">
-                          <td>TOTAL DEDUCTIONS:</td>
-                          <td class="text-end text-danger" id="tenantSettleTotalDeductions">-₹0.00</td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    <div class="p-3 bg-white rounded-3 border d-flex justify-content-between align-items-center">
-                      <div>
-                        <div class="small text-secondary fw-bold">FINAL NET REFUND:</div>
-                        <div class="small text-muted" id="tenantSettlePayoutInfo">Pending Payout</div>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="panel mb-3">
+                <div class="panel-header"><h2 class="h6 fw-semibold mb-0">PG Owner Contact Details</h2></div>
+                <div class="panel-body small" id="tOwnerContact"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-header"><h2 class="h6 fw-semibold mb-0">Change Login PIN</h2></div>
+                <div class="panel-body">
+                  <form id="tChangePinForm">
+                    <div class="row g-2">
+                      <div class="col-6">
+                        <label class="form-label small fw-medium">Current PIN</label>
+                        <input type="password" class="form-control form-control-sm" id="tOldPin" minlength="4" maxlength="10" required />
                       </div>
-                      <div class="h4 fw-bold text-success mb-0" id="tenantSettleNetRefund">₹0.00</div>
+                      <div class="col-6">
+                        <label class="form-label small fw-medium">New PIN</label>
+                        <input type="password" class="form-control form-control-sm" id="tNewPin" minlength="4" maxlength="10" required />
+                      </div>
                     </div>
-                  </div>
-
-                  <div class="text-center pt-2">
-                    <button class="btn btn-primary btn-sm rounded-pill px-4 shadow-sm" onclick="TenantPortal.openNoDuesModal()" id="tenantViewCertBtn">
-                      <i class="bi bi-file-earmark-check me-1"></i> View No-Dues Clearance Certificate
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Empty State (No notice yet) -->
-                <div id="tenantSettlementEmptyNotice" class="text-center py-4">
-                  <div class="text-muted mb-2"><i class="bi bi-calendar2-check fs-1 text-secondary opacity-50"></i></div>
-                  <h6 class="fw-semibold text-secondary">Planning to Move Out?</h6>
-                  <p class="text-muted small mb-3" style="max-width: 440px; margin: 0 auto;">
-                    Submit a formal notice to vacate 30 days prior to checkout. Our manager will schedule your physical room inspection and compute your deposit refund.
-                  </p>
-                  <button class="btn btn-outline-danger btn-sm rounded-pill px-4" onclick="TenantPortal.openNoticeModal()">
-                    <i class="bi bi-pencil-square me-1"></i> Submit Notice to Vacate
-                  </button>
+                    <button type="submit" class="btn btn-sm btn-primary mt-2">Update PIN</button>
+                  </form>
                 </div>
               </div>
             </div>
           </div>
-
-          <!-- Right Column: Move-Out Policies & Guidelines -->
-          <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
-                <i class="bi bi-info-circle-fill text-primary fs-5"></i>
-                <h6 class="fw-bold mb-0 text-dark">Move-Out Policy & Checklist</h6>
-              </div>
-              <div class="card-body p-4">
-                <ul class="list-unstyled small mb-0">
-                  <li class="d-flex align-items-start gap-2 mb-3">
-                    <i class="bi bi-check-circle-fill text-success fs-6 mt-1"></i>
-                    <div>
-                      <strong>30-Day Notice Period:</strong> Residents are required to give advance notice before the 1st of the leaving month.
-                    </div>
-                  </li>
-                  <li class="d-flex align-items-start gap-2 mb-3">
-                    <i class="bi bi-check-circle-fill text-success fs-6 mt-1"></i>
-                    <div>
-                      <strong>Room Handover Audit:</strong> Return all room keys, AC/TV remotes, and ensure wall and furniture condition is intact.
-                    </div>
-                  </li>
-                  <li class="d-flex align-items-start gap-2 mb-3">
-                    <i class="bi bi-check-circle-fill text-success fs-6 mt-1"></i>
-                    <div>
-                      <strong>Outstanding Dues Clearance:</strong> Any unpaid monthly fees or utility shares will be settled directly against your deposit.
-                    </div>
-                  </li>
-                  <li class="d-flex align-items-start gap-2 mb-3">
-                    <i class="bi bi-check-circle-fill text-success fs-6 mt-1"></i>
-                    <div>
-                      <strong>Direct UPI Refund:</strong> Net deposit balance is transferred to your provided UPI ID or bank account within 3 to 7 working days of checkout.
-                    </div>
-                  </li>
-                  <li class="d-flex align-items-start gap-2">
-                    <i class="bi bi-check-circle-fill text-success fs-6 mt-1"></i>
-                    <div>
-                      <strong>Digital No-Dues Certificate:</strong> Download an authentic clearance statement with SHA-256 seal for your records.
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 6: DAILY MESS & MEALS                                    -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-mess" role="tabpanel" aria-labelledby="nav-tenant-mess-tab">
-        <!-- Active Leave Notice Alert Banner (if applicable) -->
-        <div id="tenantActiveLeaveBanner" class="alert alert-info border-0 shadow-sm rounded-4 p-3 mb-4 d-none">
-          <div class="d-flex align-items-center gap-3">
-            <div class="rounded-circle bg-white text-info p-2 d-flex align-items-center justify-content-center shadow-sm" style="width: 44px; height: 44px;">
-              <i class="bi bi-airplane-fill fs-5"></i>
-            </div>
-            <div class="flex-grow-1">
-              <h6 class="fw-bold mb-1 text-dark" id="tenantActiveLeaveTitle">Active Meal Leave in Progress</h6>
-              <p class="small text-muted mb-0" id="tenantActiveLeaveDates">Your meals are currently paused. Automated mess rebate will be applied upon clearance.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-4 mb-4">
-          <!-- Today's Meal Plan & Individual Punch Desk -->
-          <div class="col-lg-8">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-egg-fried text-warning fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">Today's Menu & Attendance Punch</h6>
-                </div>
-                <span class="badge bg-light text-secondary border fw-normal" id="tenantTodayDayBadge">Today</span>
-              </div>
-              <div class="card-body p-4">
-                <p class="text-muted small mb-3">
-                  Check out today's recipes and let the kitchen chef know in advance if you plan to skip any meal.
-                </p>
-
-                <!-- Meals Cards Container -->
-                <div class="row g-3" id="tenantTodayMealsList">
-                  <div class="col-12 text-center py-4 text-muted">
-                    <div class="spinner-border spinner-border-sm text-warning me-2"></div> Loading today's food menu...
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Meal Leave Application Quick Desk -->
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-calendar2-range text-primary fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">Meal Leave & Rebate</h6>
-                </div>
-              </div>
-              <div class="card-body p-4 d-flex flex-column justify-content-between">
-                <div>
-                  <div class="p-3 rounded-4 bg-light mb-3 border">
-                    <div class="d-flex align-items-center gap-2 text-dark fw-bold small mb-1">
-                      <i class="bi bi-cash-stack text-success"></i> Mess Rebate Policy
-                    </div>
-                    <p class="text-muted small mb-0" style="font-size: 0.78rem;">
-                      Going home or on vacation? Apply for meal leave &ge; 3 consecutive days to receive a daily rebate credit of <strong>₹100/day</strong> on your next rent invoice!
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn-primary w-100 rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm mb-3"
-                    onclick="TenantPortal.openLeaveModal()"
-                  >
-                    <i class="bi bi-calendar-plus"></i>
-                    <span>Apply for Meal Leave</span>
-                  </button>
-                </div>
-
-                <!-- Summary of Recent Leaves -->
-                <div>
-                  <h6 class="fw-bold text-dark small mb-2">My Leave Requests</h6>
-                  <div id="tenantLeavesList" class="small">
-                    <span class="text-muted">Loading your requests...</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 7-Day Weekly Menu Accordion -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-journal-bookmark-fill text-success fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">Weekly Meal Schedule (Monday &ndash; Sunday)</h6>
-            </div>
-            <span class="small text-muted">Fixed hostel mess schedule</span>
-          </div>
-          <div class="card-body p-4">
-            <div class="row g-3" id="tenantWeeklyMenuContainer">
-              <!-- Rendered dynamically by tenant.js -->
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB: VISITORS & GUEST OVERNIGHT PASSES                       -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-visitors" role="tabpanel" aria-labelledby="nav-tenant-visitors-tab">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-          <div>
-            <h5 class="fw-bold text-dark mb-1">
-              <i class="bi bi-person-badge text-primary me-2"></i>Visitor Passes & Guest Stays
-            </h5>
-            <p class="text-muted small mb-0">Pre-approve day guests or request overnight visitor stay passes.</p>
-          </div>
-          <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" id="btnOpenTenantVisitorModal">
-            <i class="bi bi-plus-circle me-1"></i> Request Guest / Visitor Pass
-          </button>
-        </div>
-
-        <!-- Active Gate Pass Highlight Card (if any active or approved pass) -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4 text-white p-4" id="tenantActivePassCard" style="display:none; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%) !important;">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-              <span class="badge bg-light text-primary px-3 py-1 rounded-pill fw-bold text-uppercase mb-2" id="tenantActivePassType">Active Gate Pass</span>
-              <h3 class="fw-bold mb-1 font-monospace tracking-wide" id="tenantActivePassCode">GP-000000</h3>
-              <p class="mb-0 opacity-75 small">Show this Security Code at the hostel entry gate to check in/out.</p>
-            </div>
-            <div class="text-end">
-              <div class="fs-6 fw-semibold" id="tenantActiveGuestName">Guest Name</div>
-              <div class="small opacity-75" id="tenantActiveDates">Valid Date Range</div>
-              <span class="badge bg-success mt-2 px-3 py-1 rounded-pill" id="tenantActiveStatus">APPROVED</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Visitor Pass Request History Table -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-clock-history text-primary fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">My Visitor & Guest Stay History</h6>
-            </div>
-            <button class="btn btn-sm btn-outline-secondary rounded-pill" id="btnRefreshTenantVisitors">
-              <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-            </button>
-          </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th class="ps-4">Pass Code</th>
-                    <th>Visitor Name</th>
-                    <th>Visit Type</th>
-                    <th>Expected / Dates</th>
-                    <th>Night Stay Fee</th>
-                    <th>Gate Status</th>
-                    <th class="text-end pe-4">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="tenantVisitorsTableBody">
-                  <tr>
-                    <td colspan="7" class="text-center py-4 text-muted">
-                      <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                      Loading your visitor passes...
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 8: ELECTRICITY & UTILITIES METER BILLING                   -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-utility" role="tabpanel" aria-labelledby="nav-tenant-utility-tab">
-        <!-- Sub-Meter Status Highlight Banner -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
-          <div class="card-body p-4 bg-gradient" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white;">
-            <div class="row g-3 align-items-center">
-              <div class="col-md-7">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                  <span class="badge bg-warning text-dark fw-bold px-3 py-1 rounded-pill">
-                    <i class="bi bi-lightning-charge-fill me-1"></i>Active Room Sub-Meter
-                  </span>
-                  <span class="badge bg-white bg-opacity-25 text-white font-monospace" id="tu-meter-no">MTR-...</span>
-                </div>
-                <h4 class="fw-bold mb-1" style="font-family: 'Outfit', sans-serif;">
-                  Room <span id="tu-room-no">-</span> Electricity Meter
-                </h4>
-                <p class="text-white-50 small mb-0">
-                  Sub-meter units and monthly charges are automatically split equally across all <span id="tu-roommates-count" class="text-white fw-bold">0</span> staying roommates.
-                </p>
-              </div>
-              <div class="col-md-5 text-md-end">
-                <div class="p-3 bg-white bg-opacity-10 rounded-3 border border-white border-opacity-10 d-inline-block text-start w-100" style="max-width: 280px;">
-                  <div class="small text-white-50">Your Unpaid Utility Balance:</div>
-                  <div class="h3 fw-bold text-warning mb-1" id="tu-unpaid-balance">₹0.00</div>
-                  <div class="small text-white-50">Current Cycle: <span class="text-white font-monospace" id="tu-billing-cycle">-</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Stats Strip -->
-          <div class="card-footer bg-white border-0 p-3">
-            <div class="row g-2 text-center">
-              <div class="col-4 border-end">
-                <div class="text-muted small">Latest Reading</div>
-                <div class="fw-bold fs-6 text-dark font-monospace" id="tu-curr-reading">0.0 kWh</div>
-              </div>
-              <div class="col-4 border-end">
-                <div class="text-muted small">Cycle Consumption</div>
-                <div class="fw-bold fs-6 text-warning-emphasis font-monospace" id="tu-cycle-units">0.0 kWh</div>
-              </div>
-              <div class="col-4">
-                <div class="text-muted small">Total Room Bill</div>
-                <div class="fw-bold fs-6 text-primary" id="tu-total-bill">₹0.00</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Personal Utility Share History Ledger -->
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-clock-history text-primary fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">Your Monthly Utility Share Invoices</h6>
-            </div>
-            <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="loadTenantUtilities()">
-              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-            </button>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
-                  <th class="ps-4">Billing Cycle</th>
-                  <th>Room Sub-Meter</th>
-                  <th>Your Share %</th>
-                  <th>Units (kWh)</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th class="text-end pe-4">Payment Info</th>
-                </tr>
-              </thead>
-              <tbody id="tenantUtilityTableBody">
-                <tr>
-                  <td colspan="7" class="text-center py-4 text-muted">
-                    <div class="spinner-border spinner-border-sm text-primary me-2"></div> Loading electricity bills...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 9: ROOM CLEANING & HOUSEKEEPING REQUESTS                 -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-cleaning" role="tabpanel" aria-labelledby="nav-tenant-cleaning-tab">
-        <div class="row g-4">
-          <!-- Book Cleaning Form Card -->
-          <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
-                <i class="bi bi-calendar2-check text-info fs-5"></i>
-                <h6 class="fw-bold mb-0 text-dark">Book Room Cleaning Service</h6>
-              </div>
-              <div class="card-body p-4">
-                <form id="tenantBookCleaningForm">
-                  <div class="mb-3">
-                    <label for="tcServiceType" class="form-label small fw-semibold">Service Type <span class="text-danger">*</span></label>
-                    <select class="form-select form-select-sm" id="tcServiceType" required>
-                      <option value="Room Cleaning" selected>Room Cleaning (Sweeping & Mopping)</option>
-                      <option value="Deep Bathroom Clean">Deep Bathroom Clean</option>
-                      <option value="Bed Linen Change">Bed Linen Change</option>
-                      <option value="Dusting & Mopping">Dusting & Mopping</option>
-                      <option value="Trash Disposal">Trash Disposal</option>
-                    </select>
-                  </div>
-                  <div class="row g-2 mb-3">
-                    <div class="col-6">
-                      <label for="tcDate" class="form-label small fw-semibold">Date <span class="text-danger">*</span></label>
-                      <input type="date" class="form-control form-control-sm" id="tcDate" required />
-                    </div>
-                    <div class="col-6">
-                      <label for="tcTimeSlot" class="form-label small fw-semibold">Preferred Slot</label>
-                      <select class="form-select form-select-sm" id="tcTimeSlot">
-                        <option value="Morning (09:00 - 12:00)" selected>Morning (09:00 - 12:00)</option>
-                        <option value="Afternoon (12:00 - 15:00)">Afternoon (12:00 - 15:00)</option>
-                        <option value="Evening (15:00 - 18:00)">Evening (15:00 - 18:00)</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label for="tcInstructions" class="form-label small fw-semibold">Special Instructions</label>
-                    <textarea class="form-control form-control-sm" id="tcInstructions" rows="3" placeholder="e.g. Please dust window sills and sanitize study table..."></textarea>
-                  </div>
-                  <button type="submit" class="btn btn-info text-white btn-sm rounded-pill px-4 fw-semibold w-100" id="btnSubmitTenantCleaning">
-                    <i class="bi bi-send me-1"></i>Request Housekeeping
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <!-- Requests History Card -->
-          <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
-              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-clock-history text-primary fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">My Housekeeping History</h6>
-                </div>
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="TenantPortal.loadTenantHousekeeping()">
-                  <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                  <thead class="table-light">
-                    <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
-                      <th class="ps-3">Service</th>
-                      <th>Scheduled Date</th>
-                      <th>Assigned Staff</th>
-                      <th>Status</th>
-                      <th>Rating & Feedback</th>
-                      <th class="text-end pe-3">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tenantCleaningHistoryBody">
-                    <!-- Populated dynamically -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 9: ROOM APPLIANCES & ASSETS INVENTORY                   -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-assets" role="tabpanel" aria-labelledby="nav-tenant-assets-tab">
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-          <div class="card-body p-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
-              <div>
-                <h5 class="fw-bold mb-1 text-dark">
-                  <i class="bi bi-box-seam text-warning me-2"></i>Room Appliances & Property Assets
-                </h5>
-                <p class="text-muted small mb-0">
-                  Tagging record of electrical appliances, furniture, and common amenities for your room. Report any breakdown or defect instantly.
-                </p>
-              </div>
-              <button
-                type="button"
-                class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1"
-                onclick="TenantPortal.loadTenantAssets()"
-              >
-                <i class="bi bi-arrow-clockwise"></i>
-                <span>Refresh Inventory</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-4">
-          <!-- Room Assets Card -->
-          <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
-              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-door-closed-fill text-primary fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">My Room Appliances & Furniture</h6>
-                </div>
-                <span class="badge bg-primary-subtle text-primary rounded-pill px-3" id="tenantRoomAssetsCount">0 Items</span>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                  <thead class="table-light">
-                    <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
-                      <th class="ps-3">Item & Tag</th>
-                      <th>Category</th>
-                      <th>Condition</th>
-                      <th>Status</th>
-                      <th class="text-end pe-3">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tenantRoomAssetsBody">
-                    <!-- Populated dynamically -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Common Amenities Card -->
-          <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
-              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-building-fill text-info fs-5"></i>
-                  <h6 class="fw-bold mb-0 text-dark">Common Area Amenities</h6>
-                </div>
-                <span class="badge bg-secondary-subtle text-dark rounded-pill px-3" id="tenantCommonAssetsCount">0 Items</span>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                  <thead class="table-light">
-                    <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
-                      <th class="ps-3">Item & Tag</th>
-                      <th>Condition</th>
-                      <th>Status</th>
-                      <th class="text-end pe-3">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tenantCommonAssetsBody">
-                    <!-- Populated dynamically -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 11: PARCELS & COURIER DELIVERIES                         -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-parcels" role="tabpanel" aria-labelledby="nav-tenant-parcels-tab" tabindex="0">
-        <!-- Header -->
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-              <i class="bi bi-box2-heart-fill text-danger"></i>
-              <span>My Parcel & Courier Deliveries</span>
-            </h5>
-            <p class="text-muted small mb-0">Collect your packages from the security gate using your unique 4-digit pickup OTP.</p>
-          </div>
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm" id="btnRefreshTenantParcels" onclick="TenantPortal.loadTenantParcels()">
-            <i class="bi bi-arrow-clockwise"></i>
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        <!-- Active Packages Awaiting Pickup Section -->
-        <div class="mb-4">
-          <div class="d-flex align-items-center justify-content-between mb-3">
-            <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-              <span class="spinner-grow spinner-grow-sm text-warning" role="status"></span>
-              <span>Packages Awaiting Collection at Gate</span>
-            </h6>
-            <span class="badge bg-warning text-dark border border-warning rounded-pill px-3" id="tenantParcelsActiveCount">0 Available</span>
-          </div>
-          <div class="row g-3" id="tenantActiveParcelsContainer">
-            <!-- Rendered dynamically by tenant.js -->
-          </div>
-        </div>
-
-        <!-- Past Delivery & Handover History -->
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-clock-history text-secondary fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">Collected Packages History</h6>
-            </div>
-            <span class="badge bg-light text-muted border rounded-pill px-3" id="tenantParcelsHistoryCount">0 Received</span>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr class="small text-muted text-uppercase" style="font-size: 0.75rem;">
-                  <th class="ps-3">Carrier & Package</th>
-                  <th>Tracking AWB</th>
-                  <th>Received at Gate</th>
-                  <th>Collected Date</th>
-                  <th>Collected By</th>
-                  <th class="text-end pe-3">Status</th>
-                </tr>
-              </thead>
-              <tbody id="tenantParcelsHistoryBody">
-                <!-- Rendered dynamically by tenant.js -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 12: POLICE VERIFICATION & RESIDENT ONBOARDING            -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-onboarding" role="tabpanel" aria-labelledby="nav-tenant-onboarding-tab" tabindex="0">
-        <!-- Header -->
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-              <i class="bi bi-shield-check text-primary"></i>
-              <span>Digital Police Verification & Move-In KYC</span>
-            </h5>
-            <p class="text-muted small mb-0">Form-10 Thana submission status, legal compliance seal, and move-in room handover records.</p>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1 shadow-sm" onclick="TenantPortal.openTenantPoliceForm()">
-              <i class="bi bi-printer"></i>
-              <span>Print Form-10 Sheet</span>
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" onclick="TenantPortal.loadTenantOnboarding()">
-              <i class="bi bi-arrow-clockwise"></i>
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Verification Status Hero Card -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
-          <div class="card-body p-4">
-            <div class="row align-items-center g-3">
-              <div class="col-md-8">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 font-monospace text-uppercase" style="font-size: 0.75rem;">Official Compliance Record</span>
-                  <span id="tenantOnboardBadgeDisplay" class="badge bg-warning text-dark px-3 py-1 rounded-pill">Pending Submission</span>
-                </div>
-                <h4 class="fw-bold text-dark mb-1" id="tenantOnboardThanaDisplay">Local Thana Police Jurisdiction</h4>
-                <p class="text-muted small mb-3" id="tenantOnboardSubNote">Your details have been compiled for mandatory tenant intimation under the State Police Act.</p>
-                <div class="d-flex flex-wrap gap-3 small">
-                  <div><span class="text-muted">Digital Compliance Hash:</span> <code class="fw-bold text-dark" id="tenantOnboardHashDisplay">-</code></div>
-                  <div><span class="text-muted">Police Ack Number:</span> <strong class="text-success font-monospace" id="tenantOnboardAckDisplay">Pending</strong></div>
-                </div>
-              </div>
-              <div class="col-md-4 text-md-end">
-                <div class="p-3 bg-white rounded-3 shadow-sm border d-inline-block text-start w-100" style="max-width: 280px;">
-                  <div class="small text-muted mb-1"><i class="bi bi-calendar-check text-primary me-1"></i>Check-in Date:</div>
-                  <div class="fw-bold text-dark mb-2" id="tenantOnboardCheckinDisplay">-</div>
-                  <div class="small text-muted mb-1"><i class="bi bi-patch-check text-success me-1"></i>KYC Document:</div>
-                  <div class="fw-semibold text-dark small" id="tenantOnboardIdDisplay">-</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-4">
-          <!-- Permanent Address & Guardian Information Form -->
-          <div class="col-12 col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                  <i class="bi bi-person-lines-fill text-primary"></i>
-                  <span>Update Native & Guardian Details</span>
-                </h6>
-                <span class="badge bg-light text-muted border small">Editable by Resident</span>
-              </div>
-              <div class="card-body p-4">
-                <form id="tenantUpdateOnboardForm" onsubmit="TenantPortal.handleUpdateTenantOnboarding(event)">
-                  <div class="mb-3">
-                    <label for="tobPermanentAddress" class="form-label small fw-semibold">Native / Permanent Home Address <span class="text-danger">*</span></label>
-                    <textarea class="form-control rounded-3" id="tobPermanentAddress" rows="2" placeholder="House number, Street, City, District, State, PIN" required></textarea>
-                    <div class="form-text small">Required for official police verification records.</div>
-                  </div>
-
-                  <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                      <label for="tobGuardianName" class="form-label small fw-semibold">Father / Guardian Full Name</label>
-                      <input type="text" class="form-control rounded-3" id="tobGuardianName" placeholder="Guardian name" />
-                    </div>
-                    <div class="col-md-6">
-                      <label for="tobGuardianPhone" class="form-label small fw-semibold">Father / Guardian Mobile</label>
-                      <input type="tel" class="form-control rounded-3" id="tobGuardianPhone" placeholder="10-digit mobile" maxlength="15" />
-                    </div>
-                  </div>
-
-                  <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                      <label for="tobWorkplace" class="form-label small fw-semibold">Company / College Name</label>
-                      <input type="text" class="form-control rounded-3" id="tobWorkplace" placeholder="Workplace or Institute" />
-                    </div>
-                    <div class="col-md-6">
-                      <label for="tobWorkId" class="form-label small fw-semibold">Employee / Student ID</label>
-                      <input type="text" class="form-control font-monospace rounded-3" id="tobWorkId" placeholder="ID Number" />
-                    </div>
-                  </div>
-
-                  <div class="d-flex justify-content-end">
-                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2 shadow-sm" id="btnSaveTenantOnboard">
-                      <i class="bi bi-check2-circle"></i>
-                      <span>Save & Update Form-10</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <!-- Room Check-In Checklist & Amenities Handover -->
-          <div class="col-12 col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom">
-                <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                  <i class="bi bi-clipboard2-check text-success"></i>
-                  <span>Room Check-In Handover Checklist</span>
-                </h6>
-              </div>
-              <div class="card-body p-4">
-                <div class="p-3 bg-light rounded-3 mb-3 border">
-                  <div class="small fw-bold text-dark mb-1">Items Handed Over at Move-In:</div>
-                  <div class="small font-monospace text-muted" id="tenantChecklistDisplay">
-                    Loading handover checklist...
-                  </div>
-                </div>
-
-                <div class="alert alert-info py-2 px-3 small border-0 mb-3 d-flex align-items-center gap-2">
-                  <i class="bi bi-shield-check fs-5 text-primary"></i>
-                  <div>
-                    Your Form-10 legal intimation is securely verified with SHA-256 digital tamper authentication.
-                  </div>
-                </div>
-
-                <div class="d-grid">
-                  <button type="button" class="btn btn-outline-dark btn-sm rounded-pill py-2 d-flex align-items-center justify-content-center gap-2" onclick="TenantPortal.openTenantPoliceForm()">
-                    <i class="bi bi-file-earmark-lock2"></i>
-                    <span>View Form-10 Declaration</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB: RESIDENT NIGHT-OUT & GATE PASS DESK                     -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-gatepass" role="tabpanel" aria-labelledby="nav-tenant-gatepass-tab">
-        <div class="row g-4">
-          <!-- Active Gate Pass Hero Card -->
-          <div class="col-12" id="tenantActivePassContainer">
-            <!-- Rendered by tenant.js (if any active or approved pass) -->
-          </div>
-
-          <!-- Apply for Night-Out / Leave Pass Form -->
-          <div class="col-12 col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-person-walking fs-5 text-warning"></i>
-                  <h6 class="fw-bold mb-0 text-dark">Apply for Night-Out / Leave Pass</h6>
-                </div>
-              </div>
-              <div class="card-body p-4">
-                <form id="tenantGatePassForm" autocomplete="off">
-                  <div class="mb-3">
-                    <label for="tenant-gp-type" class="form-label small fw-semibold">Leave / Movement Type <span class="text-danger">*</span></label>
-                    <select class="form-select form-select-sm" id="tenant-gp-type" required>
-                      <option value="Night-Out Stay" selected>Night-Out Stay</option>
-                      <option value="Late-Night Entry">Late-Night Entry</option>
-                      <option value="Weekend Travel / Home Visit">Weekend Travel / Home Visit</option>
-                      <option value="Office Night Shift">Office Night Shift</option>
-                      <option value="Emergency Leave">Emergency Leave</option>
-                    </select>
-                  </div>
-
-                  <div class="row g-2 mb-3">
-                    <div class="col-6">
-                      <label for="tenant-gp-dep" class="form-label small fw-semibold">Departure Time <span class="text-danger">*</span></label>
-                      <input type="datetime-local" class="form-control form-control-sm" id="tenant-gp-dep" required />
-                    </div>
-                    <div class="col-6">
-                      <label for="tenant-gp-ret" class="form-label small fw-semibold">Return Deadline <span class="text-danger">*</span></label>
-                      <input type="datetime-local" class="form-control form-control-sm" id="tenant-gp-ret" required />
-                    </div>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="tenant-gp-dest" class="form-label small fw-semibold">Destination Address / Location <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" id="tenant-gp-dest" placeholder="e.g. Friend's place / Home / Office" required />
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="tenant-gp-purpose" class="form-label small fw-semibold">Purpose of Night-Out / Travel</label>
-                    <input type="text" class="form-control form-control-sm" id="tenant-gp-purpose" placeholder="e.g. Study session / Project / Family visit" />
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="tenant-gp-guardian" class="form-label small fw-semibold">Parent / Guardian Contact Phone</label>
-                    <input type="tel" class="form-control form-control-sm font-monospace" id="tenant-gp-guardian" placeholder="10-digit mobile number" />
-                  </div>
-
-                  <div class="mb-3">
-                    <div class="form-check">
-                      <input class="form-check-input" type="checkbox" id="tenant-gp-consent" checked />
-                      <label class="form-check-label small text-muted" for="tenant-gp-consent">
-                        I confirm my parents/guardians are aware of this leave and I agree to PG curfew rules.
-                      </label>
-                    </div>
-                  </div>
-
-                  <button type="submit" class="btn btn-warning btn-sm w-100 rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm" id="btnSubmitTenantGatePass">
-                    <i class="bi bi-send-check"></i>
-                    <span>Generate Authorized Gate Pass</span>
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <!-- Pass History & Security Register -->
-          <div class="col-12 col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
-              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-clock-history fs-5 text-primary"></i>
-                  <h6 class="fw-bold mb-0 text-dark">My Movement History & Passes</h6>
-                </div>
-                <button type="button" class="btn btn-light btn-sm border rounded-pill px-3" onclick="TenantPortal.loadGatePasses()">
-                  <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-                </button>
-              </div>
-              <div class="card-body p-0">
-                <div class="table-responsive">
-                  <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                      <tr class="small text-muted" style="font-size: 0.72rem;">
-                        <th class="ps-3">Pass Code</th>
-                        <th>Type & Schedule</th>
-                        <th>Status</th>
-                        <th>Gate Punch</th>
-                        <th class="pe-3 text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tenantGatePassesTableBody">
-                      <tr>
-                        <td colspan="5" class="text-center py-4 text-muted small">Loading gate passes...</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============================================================ -->
-      <!-- TAB 12: DIGITAL RENTAL AGREEMENTS & DOCUMENT VAULT           -->
-      <!-- ============================================================ -->
-      <div class="tab-pane fade" id="nav-tenant-agreements" role="tabpanel" aria-labelledby="nav-tenant-agreements-tab">
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-              <i class="bi bi-file-earmark-ruled-fill text-primary"></i> Digital Tenancy Agreements & Document Vault
-            </h5>
-            <p class="text-muted small mb-0">
-              Review your 11-month stamped PG lease, affix your cryptographic digital signature, and securely upload identity documents.
-            </p>
-          </div>
-          <div class="d-flex gap-2">
-            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="TenantPortal.loadTenantAgreements()">
-              <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-            </button>
-            <button class="btn btn-primary btn-sm rounded-pill px-3" onclick="TenantPortal.openTenantUploadDocModal()">
-              <i class="bi bi-cloud-arrow-up-fill me-1"></i> Upload KYC Document
-            </button>
-          </div>
-        </div>
-
-        <!-- Agreements Table Card -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-award-fill text-warning fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">My Registered Rental Agreements</h6>
-            </div>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">11-Month Periodic Lease</span>
-          </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr class="small text-muted" style="font-size: 0.75rem;">
-                    <th class="ps-3">Agreement Ref & Stamp</th>
-                    <th>Tenure Period</th>
-                    <th>Monthly Rent</th>
-                    <th>Status</th>
-                    <th>Digital Seal</th>
-                    <th class="pe-3 text-end">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="tenantAgreementsTableBody">
-                  <tr>
-                    <td colspan="6" class="text-center py-4 text-muted small">Loading rental agreements...</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Documents Vault Table Card -->
-        <div class="card border-0 shadow-sm rounded-4">
-          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-safe-fill text-info fs-5"></i>
-              <h6 class="fw-bold mb-0 text-dark">My Vaulted Identity & Verification Documents</h6>
-            </div>
-            <span class="badge bg-light text-muted border">Encrypted Storage</span>
-          </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr class="small text-muted" style="font-size: 0.75rem;">
-                    <th class="ps-3">Category</th>
-                    <th>Document Title & Number</th>
-                    <th>Asset Link</th>
-                    <th>Verification Status</th>
-                    <th class="pe-3 text-end">Updated</th>
-                  </tr>
-                </thead>
-                <tbody id="tenantDocumentsTableBody">
-                  <tr>
-                    <td colspan="5" class="text-center py-4 text-muted small">Loading vaulted documents...</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- ============================================================== -->
-  <!-- MODALS                                                         -->
-  <!-- ============================================================== -->
-
-  <!-- UPI Scan & Pay Modal -->
-  <div class="modal fade" id="tenantUpiModal" tabindex="-1" aria-labelledby="tenantUpiModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content text-center">
-        <div class="modal-header border-bottom-0 pb-0">
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body px-4 pt-0 pb-4">
-          <div class="rounded-circle bg-success-subtle text-success mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-            <i class="bi bi-qr-code-scan fs-4"></i>
-          </div>
-          <h5 class="fw-bold text-dark mb-1">UPI Instant Rent Payment</h5>
-          <p class="text-muted small mb-3">Scan with GPay, PhonePe, Paytm, or BHIM</p>
-
-          <div class="p-3 bg-light rounded-4 border d-inline-block shadow-sm mb-3">
-            <img id="tenantUpiQrImage" src="" alt="UPI QR Code" class="img-fluid rounded" style="width: 200px; height: 200px;" />
-          </div>
-
-          <div class="fs-4 fw-bold text-success mb-1" id="tenantUpiAmount">₹0</div>
-          <div class="small text-muted mb-3" id="tenantUpiIdDisplay">landlord@upi</div>
-
-          <div class="d-grid gap-2">
-            <a id="tenantUpiIntentLink" href="#" class="btn btn-success btn-sm rounded-pill py-2 fw-semibold">
-              <i class="bi bi-phone me-1"></i> Open UPI App on Mobile
-            </a>
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-bs-dismiss="modal">Close</button>
-          </div>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <!-- Printable Receipt Modal -->
-  <div class="modal fade" id="tenantReceiptModal" tabindex="-1" aria-labelledby="tenantReceiptModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+  <!-- Raise Complaint Modal -->
+  <div class="modal fade" id="tComplaintModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="tComplaintForm">
+        <div class="modal-header">
+          <h5 class="modal-title">Raise a Complaint</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-medium">Category</label>
+            <select class="form-select form-select-sm" id="tCmpCat">
+              <option value="Plumbing">Plumbing</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Wi-Fi">Wi-Fi</option>
+              <option value="Cleaning">Cleaning</option>
+              <option value="Maintenance">Maintenance</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium">Issue Title *</label>
+            <input type="text" class="form-control form-control-sm" id="tCmpTitle" placeholder="e.g. Fan not working" required />
+          </div>
+          <div>
+            <label class="form-label small fw-medium">Description</label>
+            <textarea class="form-control form-control-sm" id="tCmpDesc" rows="3" placeholder="Briefly describe the problem"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-primary">Submit Complaint</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div class="modal fade" id="tReceiptModal" tabindex="-1">
+    <div class="modal-dialog">
       <div class="modal-content">
-        <div class="modal-header bg-light">
-          <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-receipt-cutoff text-primary"></i> Rent Receipt
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-header no-print">
+          <h5 class="modal-title">Payment Receipt</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
-        <div class="modal-body p-4" id="tenantReceiptContent">
-          <!-- Populated dynamically -->
-        </div>
-        <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-outline-secondary rounded-pill px-4 btn-sm" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary rounded-pill px-4 btn-sm" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i> Print / Download
+        <div class="modal-body" id="printableReceipt"></div>
+        <div class="modal-footer no-print">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Lodge Complaint Modal -->
-  <div class="modal fade" id="tenantLodgeComplaintModal" tabindex="-1" aria-labelledby="tenantLodgeComplaintModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="tenantLodgeComplaintForm" autocomplete="off">
-          <div class="modal-header">
-            <div class="d-flex align-items-center gap-2">
-              <div class="rounded-circle bg-primary-subtle text-primary p-2">
-                <i class="bi bi-tools fs-5"></i>
-              </div>
-              <h5 class="modal-title fw-bold text-dark" id="tenantLodgeComplaintModalLabel">Lodge Maintenance Request</h5>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-
-          <div class="modal-body">
-            <div id="tenantLodgeAlert" class="alert alert-danger small d-none mb-3"></div>
-
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="tenantComplaintCategory" class="form-label small fw-semibold">Category <span class="text-danger">*</span></label>
-                <select class="form-select" id="tenantComplaintCategory" required>
-                  <option value="Plumbing" selected>Plumbing (Tap, Shower, Flush)</option>
-                  <option value="Electrical">Electrical (Geyser, Light, Socket)</option>
-                  <option value="Wi-Fi">Wi-Fi / Internet</option>
-                  <option value="Cleaning">Housekeeping / Cleaning</option>
-                  <option value="Carpentry">Carpentry (Bed, Cupboard, Lock)</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label for="tenantComplaintPriority" class="form-label small fw-semibold">Urgency <span class="text-danger">*</span></label>
-                <select class="form-select" id="tenantComplaintPriority" required>
-                  <option value="Low">Low (Can wait 2-3 days)</option>
-                  <option value="Medium" selected>Medium (Standard)</option>
-                  <option value="High">High (Needs prompt attention)</option>
-                  <option value="Urgent">Urgent (Immediate attention)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="tenantComplaintTitle" class="form-label small fw-semibold">Brief Summary <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                id="tenantComplaintTitle"
-                placeholder="e.g. Geyser not heating water properly"
-                required
-                minlength="3"
-                maxlength="200"
-              />
-            </div>
-
-            <div class="mb-2">
-              <label for="tenantComplaintDesc" class="form-label small fw-semibold">Detailed Description</label>
-              <textarea
-                class="form-control"
-                id="tenantComplaintDesc"
-                rows="3"
-                placeholder="Please describe when this happens, convenient time for technician to visit..."
-              ></textarea>
-            </div>
-          </div>
-
-          <div class="modal-footer bg-light">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="tenantLodgeSubmitBtn">
-              <span id="tenantLodgeSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
-              <span>Submit Request</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Change PIN Modal -->
-  <div class="modal fade" id="tenantChangePinModal" tabindex="-1" aria-labelledby="tenantChangePinModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content">
-        <form id="tenantChangePinForm" autocomplete="off">
-          <div class="modal-header">
-            <h5 class="modal-title fw-bold text-dark fs-6" id="tenantChangePinModalLabel">Change Access PIN</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <div id="tenantChangePinAlert" class="alert alert-danger small d-none mb-3"></div>
-            <div class="mb-3">
-              <label for="tenantOldPin" class="form-label small fw-semibold">Current PIN</label>
-              <input type="password" class="form-control" id="tenantOldPin" required maxlength="10" />
-            </div>
-            <div class="mb-2">
-              <label for="tenantNewPin" class="form-label small fw-semibold">New 4-Digit PIN</label>
-              <input type="password" class="form-control" id="tenantNewPin" required minlength="4" maxlength="10" />
-            </div>
-          </div>
-          <div class="modal-footer bg-light">
-            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm" id="tenantChangePinSubmitBtn">Update PIN</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tenant Notice to Vacate Modal -->
-  <div class="modal fade" id="tenantNoticeToVacateModal" tabindex="-1" aria-labelledby="tenantNoticeToVacateModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow">
-        <form id="tenantNoticeForm" autocomplete="off">
-          <div class="modal-header bg-danger text-white">
-            <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2" id="tenantNoticeToVacateModalLabel">
-              <i class="bi bi-box-arrow-right"></i> Submit Official Notice to Vacate
-            </h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <div id="tenantNoticeAlert" class="alert alert-danger small d-none mb-3"></div>
-
-            <div class="alert alert-warning border-0 rounded-3 small mb-3 d-flex align-items-start gap-2">
-              <i class="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0 mt-n1"></i>
-              <div>
-                <strong>30-Day Notice Policy:</strong> Please provide minimum 30 days notice prior to checkout. Our operations team will schedule your room and inventory inspection.
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="tenantNoticeVacateDate" class="form-label small fw-semibold">Planned Departure Date <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" id="tenantNoticeVacateDate" required />
-              <div class="form-text small">Select your anticipated room vacate date.</div>
-            </div>
-
-            <div class="mb-3">
-              <label for="tenantNoticeUpiOrBank" class="form-label small fw-semibold">Refund Settlement UPI ID or Bank Details <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" id="tenantNoticeUpiOrBank" placeholder="e.g. yourname@okhdfcbank or HDFC A/C: 12345678 IFSC: HDFC0001" required />
-              <div class="form-text small">Your net security deposit refund will be transferred here.</div>
-            </div>
-
-            <div class="mb-3">
-              <label for="tenantNoticeForwardingAddress" class="form-label small fw-semibold">Forwarding / Permanent Address</label>
-              <input type="text" class="form-control" id="tenantNoticeForwardingAddress" placeholder="e.g. #42, MG Road, Pune - 411001" />
-            </div>
-
-            <div class="mb-2">
-              <label for="tenantNoticeReason" class="form-label small fw-semibold">Reason for Vacating</label>
-              <select class="form-select mb-2" id="tenantNoticeReasonSelect" onchange="TenantPortal.onNoticeReasonChange(this.value)">
-                <option value="Job Relocation / Office Transfer" selected>Job Relocation / Office Transfer</option>
-                <option value="Completed College / Internship">Completed College / Internship</option>
-                <option value="Moving to Independent Flat">Moving to Independent Flat</option>
-                <option value="Personal / Family Reasons">Personal / Family Reasons</option>
-                <option value="Other">Other (Specify below)</option>
-              </select>
-              <textarea class="form-control small d-none" id="tenantNoticeReason" rows="2" placeholder="Provide any additional comments..."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer bg-light">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold d-flex align-items-center gap-2" id="tenantNoticeSubmitBtn">
-              <span id="tenantNoticeSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
-              <span>Submit Formal Notice</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tenant No-Dues Clearance Certificate Modal -->
-  <div class="modal fade" id="tenantCertModal" tabindex="-1" aria-labelledby="tenantCertModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-light">
-          <h5 class="modal-title fw-bold text-dark fs-6 d-flex align-items-center gap-2" id="tenantCertModalLabel">
-            <i class="bi bi-file-earmark-check text-success fs-5"></i> Official No-Dues Clearance Certificate
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4" id="tenantCertPaperContainer">
-          <!-- Populated dynamically by TenantPortal.renderCertificate() -->
-          <div class="text-center py-5 text-muted">
-            <div class="spinner-border spinner-border-sm text-primary me-2"></div> Loading clearance certificate...
-          </div>
-        </div>
-        <div class="modal-footer bg-light justify-content-between">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i> Print / Save as PDF
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resident Meal Leave Application Modal -->
-  <div class="modal fade" id="tenantMealLeaveModal" tabindex="-1" aria-labelledby="tenantMealLeaveModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow">
-        <form id="tenantMealLeaveForm">
-          <div class="modal-header bg-primary text-white">
-            <h6 class="modal-title fw-bold" id="tenantMealLeaveModalLabel">
-              <i class="bi bi-calendar-plus me-2"></i>Apply for Mess Leave & Rebate
-            </h6>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <div id="tenantMealLeaveAlert" class="alert alert-danger small d-none mb-3"></div>
-
-            <div class="row g-3">
-              <div class="col-12 col-md-6">
-                <label for="tenantLeaveStart" class="form-label small fw-semibold">Start Date <span class="text-danger">*</span></label>
-                <input type="date" class="form-control form-control-sm" id="tenantLeaveStart" required onchange="TenantPortal.calculateRebateEstimate()" />
-              </div>
-              <div class="col-12 col-md-6">
-                <label for="tenantLeaveEnd" class="form-label small fw-semibold">End Date <span class="text-danger">*</span></label>
-                <input type="date" class="form-control form-control-sm" id="tenantLeaveEnd" required onchange="TenantPortal.calculateRebateEstimate()" />
-              </div>
-              <div class="col-12">
-                <label for="tenantLeaveMeals" class="form-label small fw-semibold">Meals to Pause</label>
-                <select class="form-select form-select-sm" id="tenantLeaveMeals">
-                  <option value="All">All Meals (Breakfast, Lunch, Dinner)</option>
-                  <option value="Lunch & Dinner">Lunch & Dinner</option>
-                  <option value="Dinner Only">Dinner Only</option>
-                  <option value="Breakfast Only">Breakfast Only</option>
-                </select>
-              </div>
-              <div class="col-12">
-                <label for="tenantLeaveReason" class="form-label small fw-semibold">Reason for Absence</label>
-                <input type="text" class="form-control form-control-sm" id="tenantLeaveReason" placeholder="e.g. Vacation, wedding trip, festival at home" />
-              </div>
-            </div>
-
-            <!-- Estimated Rebate Preview Box -->
-            <div class="p-3 bg-light rounded-3 border mt-3" id="tenantRebateEstimateBox">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small text-muted">Estimated Duration:</span>
-                <span class="small fw-bold text-dark" id="tenantRebateDaysDisplay">0 Days</span>
-              </div>
-              <div class="d-flex justify-content-between align-items-center">
-                <span class="small text-muted">Estimated Mess Rebate:</span>
-                <span class="small fw-bold text-success" id="tenantRebateAmountDisplay">₹0</span>
-              </div>
-              <div class="small text-muted mt-1" style="font-size: 0.72rem;" id="tenantRebateNoteDisplay">
-                *Leaves of 3 or more consecutive days qualify for ₹100/day rebate.
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer bg-light justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="tenantMealLeaveSubmitBtn">
-              Submit Leave Request
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tenant Visitor / Guest Stay Request Modal -->
-  <div class="modal fade" id="tenantVisitorRequestModal" tabindex="-1" aria-labelledby="tenantVisitorRequestModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow rounded-4">
-        <div class="modal-header bg-primary text-white rounded-top-4">
-          <h5 class="modal-title fw-bold" id="tenantVisitorRequestModalLabel">
-            <i class="bi bi-person-plus me-2"></i>Request Visitor / Guest Pass
-          </h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form id="tenantVisitorRequestForm">
-          <div class="modal-body p-4">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Visitor Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control form-control-sm rounded-3" id="tvGuestName" required placeholder="Full Name" />
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Visitor Phone <span class="text-danger">*</span></label>
-                <input type="tel" class="form-control form-control-sm rounded-3" id="tvGuestPhone" required placeholder="10-digit mobile" maxlength="15" />
-              </div>
-
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Relationship</label>
-                <select class="form-select form-select-sm rounded-3" id="tvRelationship">
-                  <option value="Friend">Friend</option>
-                  <option value="Parent">Parent</option>
-                  <option value="Sibling">Sibling</option>
-                  <option value="Relative">Relative</option>
-                  <option value="Colleague">Colleague</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Pass Type <span class="text-danger">*</span></label>
-                <select class="form-select form-select-sm rounded-3" id="tvVisitType" required>
-                  <option value="Day Visit">Day Visit (Same Day Entry/Exit)</option>
-                  <option value="Overnight Guest Stay">Overnight Guest Stay (Room Stay)</option>
-                </select>
-              </div>
-
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Expected Date <span class="text-danger">*</span></label>
-                <input type="date" class="form-control form-control-sm rounded-3" id="tvExpectedDate" required />
-              </div>
-              <div class="col-md-6" id="tvEndDateGroup" style="display: none;">
-                <label class="form-label small fw-semibold">Stay End Date</label>
-                <input type="date" class="form-control form-control-sm rounded-3" id="tvStayEndDate" />
-              </div>
-
-              <div class="col-12">
-                <label class="form-label small fw-semibold">Purpose / Reason</label>
-                <input type="text" class="form-control form-control-sm rounded-3" id="tvPurpose" placeholder="e.g. Weekend city visit, exam prep, family visit" />
-              </div>
-            </div>
-
-            <!-- Overnight Fee Preview Card -->
-            <div class="p-3 bg-light rounded-3 border mt-3" id="tvFeePreviewBox" style="display: none;">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small text-muted">Overnight Stay Duration:</span>
-                <span class="small fw-bold text-dark" id="tvNightsCount">1 Night(s)</span>
-              </div>
-              <div class="d-flex justify-content-between align-items-center">
-                <span class="small text-muted">Hostel Stay Charge:</span>
-                <span class="small fw-bold text-primary" id="tvChargeAmount">₹500</span>
-              </div>
-              <div class="small text-muted mt-1" style="font-size: 0.72rem;">
-                *Overnight guest stays are charged at standard ₹500/night and subject to warden/manager approval.
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" id="btnSubmitTenantVisitor">
-              Submit Request
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Rate Housekeeping Service Modal -->
-  <div class="modal fade" id="rateCleaningModal" tabindex="-1" aria-labelledby="rateCleaningModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content border-0 shadow">
-        <form id="rateCleaningForm">
-          <input type="hidden" id="rate-task-id" />
-          <div class="modal-header bg-warning text-dark">
-            <h6 class="modal-title fw-bold" id="rateCleaningModalLabel">
-              <i class="bi bi-star-fill me-2"></i>Rate Cleaning Service
-            </h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4 text-center">
-            <p class="small text-muted mb-3">How satisfied are you with the room cleaning service?</p>
-            <div class="mb-3">
-              <select class="form-select text-center fw-bold fs-6" id="rate-stars-select" required>
-                <option value="5" selected>★★★★★ - Excellent (5 Stars)</option>
-                <option value="4">★★★★☆ - Very Good (4 Stars)</option>
-                <option value="3">★★★☆☆ - Good (3 Stars)</option>
-                <option value="2">★★☆☆☆ - Fair (2 Stars)</option>
-                <option value="1">★☆☆☆☆ - Poor (1 Star)</option>
-              </select>
-            </div>
-            <div class="mb-2 text-start">
-              <label for="rate-feedback-input" class="form-label small fw-semibold">Feedback / Comments</label>
-              <textarea class="form-control form-control-sm" id="rate-feedback-input" rows="2" placeholder="Tell us what you liked or how we can improve..."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer bg-light justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-warning btn-sm px-3 fw-bold">Submit Rating</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Report Appliance / Asset Defect Modal -->
-  <div class="modal fade" id="reportAssetDefectModal" tabindex="-1" aria-labelledby="reportAssetDefectModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow rounded-4">
-        <form id="tenantReportAssetDefectForm">
-          <input type="hidden" id="report-asset-id" />
-          <div class="modal-header bg-danger text-white rounded-top-4">
-            <h6 class="modal-title fw-bold" id="reportAssetDefectModalLabel">
-              <i class="bi bi-exclamation-triangle-fill me-2"></i>Report Appliance / Asset Defect
-            </h6>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <div class="p-3 bg-light rounded-3 border mb-3">
-              <div class="row g-1">
-                <div class="col-7">
-                  <span class="small text-muted d-block">Appliance / Item:</span>
-                  <strong class="text-dark small" id="report-asset-name">-</strong>
-                  <div class="font-monospace small text-primary fw-semibold" id="report-asset-tag">-</div>
-                </div>
-                <div class="col-5 text-end">
-                  <span class="small text-muted d-block">Location:</span>
-                  <strong class="text-dark small" id="report-asset-location">-</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="report-urgency-select" class="form-label small fw-semibold">Urgency Level <span class="text-danger">*</span></label>
-              <select class="form-select form-select-sm" id="report-urgency-select" required>
-                <option value="Low">Low (Can be checked during routine visit)</option>
-                <option value="Medium">Medium (Needs attention in 24-48 hrs)</option>
-                <option value="High" selected>High (Important appliance issue)</option>
-                <option value="Urgent">Urgent (Breakdown / Leaking / Safety hazard)</option>
-              </select>
-            </div>
-
-            <div class="mb-2">
-              <label for="report-defect-desc" class="form-label small fw-semibold">Defect / Breakdown Details <span class="text-danger">*</span></label>
-              <textarea
-                class="form-control form-control-sm"
-                id="report-defect-desc"
-                rows="3"
-                placeholder="Describe what went wrong (e.g. AC tripping MCB, geyser leaking water, chair leg loose)..."
-                required
-                minlength="5"
-              ></textarea>
-            </div>
-            <div class="form-text text-muted" style="font-size: 0.74rem;">
-              <i class="bi bi-info-circle me-1"></i>Submitting this will flag the appliance under maintenance and instantly generate an operational maintenance ticket.
-            </div>
-          </div>
-          <div class="modal-footer bg-light justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold" id="btnSubmitAssetReport">
-              <i class="bi bi-send me-1"></i>Report Defect
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  <!-- Tenant Form-10 Print Preview Modal -->
-  <div class="modal fade" id="tenantPoliceFormModal" tabindex="-1" aria-labelledby="tenantPoliceFormModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content border-0 shadow rounded-4">
-        <div class="modal-header bg-dark text-white rounded-top-4">
-          <h6 class="modal-title fw-bold" id="tenantPoliceFormModalLabel">
-            <i class="bi bi-shield-lock-fill text-warning me-2"></i>Official Form-10 Police Verification Declaration
-          </h6>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4" id="tenantPrintablePoliceForm">
-          <!-- Populated by TenantPortal.openTenantPoliceForm() -->
-        </div>
-        <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i> Print / Save PDF
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resident Digital Gate Pass Modal -->
-  <div class="modal fade" id="tenantDigitalPassModal" tabindex="-1" aria-labelledby="tenantDigitalPassModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-        <div class="modal-header bg-dark text-white rounded-top-4">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-qr-code text-warning fs-5"></i>
-            <h6 class="modal-title fw-bold mb-0" id="tenantDigitalPassModalLabel">Security Gate Clearance Pass</h6>
-          </div>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4 text-center">
-          <div class="bg-light border rounded-4 p-3 mb-3">
-            <div class="text-uppercase small text-muted fw-bold mb-1" style="letter-spacing: 1px;">Security Pass Code</div>
-            <div class="display-6 font-monospace fw-bold text-dark" id="tpass-code">NOP-XXXXXX</div>
-            <div class="mt-2" id="tpass-status-badge"></div>
-          </div>
-
-          <h5 class="fw-bold text-dark mb-1" id="tpass-resident-name">-</h5>
-          <div class="small text-muted mb-3" id="tpass-room-info">-</div>
-
-          <div class="card bg-light border-0 rounded-3 p-3 text-start small mb-3">
-            <div class="d-flex justify-content-between py-1 border-bottom">
-              <span class="text-muted">Movement:</span>
-              <strong class="text-dark" id="tpass-type">-</strong>
-            </div>
-            <div class="d-flex justify-content-between py-1 border-bottom">
-              <span class="text-muted">Departure:</span>
-              <strong class="text-dark" id="tpass-departure">-</strong>
-            </div>
-            <div class="d-flex justify-content-between py-1 border-bottom">
-              <span class="text-muted">Curfew Deadline:</span>
-              <strong class="text-danger" id="tpass-return">-</strong>
-            </div>
-            <div class="d-flex justify-content-between py-1 border-bottom">
-              <span class="text-muted">Destination:</span>
-              <span class="text-dark text-truncate" id="tpass-destination" style="max-width: 200px;">-</span>
-            </div>
-            <div class="d-flex justify-content-between py-1">
-              <span class="text-muted">Gate Verification:</span>
-              <span class="text-success fw-semibold" id="tpass-exit-in">-</span>
-            </div>
-          </div>
-
-          <div class="small text-muted font-monospace">
-            Show this token to the gate security guard for exit / entry scan.
-          </div>
-        </div>
-        <div class="modal-footer bg-light rounded-bottom-4 justify-content-between">
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i> Print / Screenshot
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resident Agreement E-Signature Modal -->
-  <div class="modal fade" id="tenantSignAgreementModal" tabindex="-1" aria-labelledby="tenantSignAgreementModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-dark text-white">
-          <h6 class="modal-title fw-bold" id="tenantSignAgreementModalLabel">
-            <i class="bi bi-pen-fill me-2 text-warning"></i>Affix Resident E-Signature
-          </h6>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form id="tenantSignAgreementForm">
-          <input type="hidden" id="t-sign-agr-id">
-          <div class="modal-body p-4">
-            <div class="card bg-light border-0 rounded-3 p-3 mb-3 text-start small">
-              <div class="d-flex justify-content-between py-1 border-bottom">
-                <span class="text-muted">Agreement Ref:</span>
-                <span class="fw-bold text-dark font-monospace" id="t-sign-agr-number">-</span>
-              </div>
-              <div class="d-flex justify-content-between py-1 border-bottom">
-                <span class="text-muted">Monthly Rent:</span>
-                <span class="fw-bold text-success" id="t-sign-rent">-</span>
-              </div>
-              <div class="d-flex justify-content-between py-1">
-                <span class="text-muted">Tenure Dates:</span>
-                <span class="text-primary fw-semibold" id="t-sign-tenure">-</span>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="t-sign-name" class="form-label small fw-semibold">Your Full Legal Name <span class="text-danger">*</span></label>
-              <input type="text" id="t-sign-name" class="form-control" required placeholder="Legal Name as per Aadhaar / Passport">
-            </div>
-
-            <div class="form-check mb-2">
-              <input class="form-check-input" type="checkbox" id="t-sign-consent" required checked>
-              <label class="form-check-label small text-muted" for="t-sign-consent">
-                I hereby affix my legal digital signature and agree to the 11-month tenancy terms, house rules, and monthly rent schedule. This generates an authenticated SHA-256 seal.
-              </label>
-            </div>
-          </div>
-          <div class="modal-footer bg-light justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" id="btnConfirmTenantSign" class="btn btn-warning btn-sm rounded-pill px-4 fw-semibold text-dark">
-              <i class="bi bi-pen-fill me-1"></i>Sign & Execute Agreement
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resident View Printable Agreement Modal -->
-  <div class="modal fade" id="tenantViewAgreementModal" tabindex="-1" aria-labelledby="tenantViewAgreementModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content border-0 shadow-lg">
-        <div class="modal-header bg-dark text-white d-flex justify-content-between align-items-center">
-          <h6 class="modal-title fw-bold mb-0">
-            <i class="bi bi-file-earmark-text-fill text-warning me-2"></i>My 11-Month Tenancy Agreement & e-Stamp
-          </h6>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold" onclick="window.print()">
-              <i class="bi bi-printer me-1"></i>Print Document
-            </button>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-        </div>
-        <div class="modal-body p-4 bg-light" id="tenantPrintableSheet">
-          <!-- Populated dynamically -->
-        </div>
-        <div class="modal-footer bg-light justify-content-between">
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i>Print / Save Agreement
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resident Upload KYC Document Modal -->
-  <div class="modal fade" id="tenantUploadDocModal" tabindex="-1" aria-labelledby="tenantUploadDocModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-primary text-white">
-          <h6 class="modal-title fw-bold" id="tenantUploadDocModalLabel">
-            <i class="bi bi-cloud-arrow-up-fill me-2"></i>Upload Identity / KYC Document
-          </h6>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form id="tenantUploadDocForm">
-          <div class="modal-body p-4">
-            <div class="mb-3">
-              <label for="t-doc-type" class="form-label small fw-semibold">Document Category <span class="text-danger">*</span></label>
-              <select id="t-doc-type" class="form-select" required>
-                <option value="Government ID / Aadhaar" selected>Government ID / Aadhaar</option>
-                <option value="PAN Card">PAN Card</option>
-                <option value="College / Workplace ID">College / Workplace ID</option>
-                <option value="Police Verification Acknowledgement">Police Verification Acknowledgement</option>
-                <option value="Rental Agreement Copy">Rental Agreement Copy</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div class="mb-3">
-              <label for="t-doc-title" class="form-label small fw-semibold">Document Title <span class="text-danger">*</span></label>
-              <input type="text" id="t-doc-title" class="form-control" placeholder="e.g. My Aadhaar Card (Front/Back)" required>
-            </div>
-
-            <div class="mb-3">
-              <label for="t-doc-number" class="form-label small fw-semibold">Document / ID Number</label>
-              <input type="text" id="t-doc-number" class="form-control font-monospace" placeholder="e.g. XXXX-XXXX-9921">
-            </div>
-
-            <div class="mb-3">
-              <label for="t-doc-file-url" class="form-label small fw-semibold">Document Asset URL / Simulated Path <span class="text-danger">*</span></label>
-              <input type="text" id="t-doc-file-url" class="form-control font-monospace" value="/static/docs/tenant_id.pdf" required>
-            </div>
-
-            <div class="mb-2">
-              <label for="t-doc-notes" class="form-label small fw-semibold">Notes for Management</label>
-              <textarea id="t-doc-notes" class="form-control" rows="2" placeholder="e.g. Uploaded for police verification purpose."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer bg-light justify-content-between">
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" id="btnSubmitTenantDoc" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold">
-              <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Document
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification Container -->
-  <div id="toastContainer" class="toast-container-fixed"></div>
-
-  <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/tenant.js"></script>
 </body>
 </html>
