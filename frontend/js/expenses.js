@@ -68,7 +68,15 @@ const Expenses = {
     document.getElementById("expenseModalTitle").textContent = exp ? "Edit Expense" : "Add Expense";
     document.getElementById("expId").value = exp ? exp.id : "";
     document.getElementById("expTitle").value = exp ? exp.title : "";
-    document.getElementById("expCategory").value = exp ? exp.category : "Electricity";
+    const catSel = document.getElementById("expCategory");
+    const targetCat = exp ? exp.category : "Electricity";
+    if (![...catSel.options].some((o) => o.value === targetCat)) {
+      const opt = document.createElement("option");
+      opt.value = targetCat;
+      opt.textContent = targetCat;
+      catSel.appendChild(opt);
+    }
+    catSel.value = targetCat;
     document.getElementById("expAmount").value = exp ? exp.amount : "";
     document.getElementById("expDate").value = exp ? exp.expense_date : todayISO();
     document.getElementById("expPgId").value = exp && exp.pg_id ? String(exp.pg_id) : "";

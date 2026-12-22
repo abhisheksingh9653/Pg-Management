@@ -51,7 +51,15 @@ const Notices = {
     document.getElementById("noticeModalTitle").textContent = n ? "Edit Notice" : "Post Notice";
     document.getElementById("ntcId").value = n ? n.id : "";
     document.getElementById("ntcTitle").value = n ? n.title : "";
-    document.getElementById("ntcCategory").value = n ? n.category : "General";
+    const catSel = document.getElementById("ntcCategory");
+    const targetCat = n ? n.category : "General";
+    if (![...catSel.options].some((o) => o.value === targetCat)) {
+      const opt = document.createElement("option");
+      opt.value = targetCat;
+      opt.textContent = targetCat;
+      catSel.appendChild(opt);
+    }
+    catSel.value = targetCat;
     document.getElementById("ntcPgId").value = n && n.pg_id ? String(n.pg_id) : "";
     document.getElementById("ntcMessage").value = n ? n.message : "";
     document.getElementById("ntcPinned").checked = n ? !!n.is_pinned : false;
